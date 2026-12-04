@@ -1,0 +1,32 @@
+Copyright (c) 2026 Viktor Zhelizko. All rights reserved.
+
+This is a personal work of the copyright holder. Everything in it (source code,
+profiles, rule catalog, templates, tests and documentation) is proprietary.
+Its public availability grants no licence.
+
+Without the prior written permission of the copyright holder, using, copying,
+modifying, merging, publishing, distributing, hosting, sublicensing or selling
+this software, in whole or in part, is forbidden.
+
+The only exception: anyone may use the copyright holder's official check page,
+as the copyright holder serves it, in their own browser, to check their own
+documents or documents submitted to them for review, including the copies the
+browser makes to run it. This exception permits nothing else.
+
+Components by other authors keep their own licences.
+
+To ask for permission, contact the copyright holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+---
+
+© 2026 Віктор Желізко. Усі права захищено. Це особиста авторська робота;
+її відкритість не надає ліцензії. Без письмового дозволу власника
+використовувати, копіювати, змінювати, поширювати чи розміщувати її
+заборонено. Єдиний виняток: перевіряти на офіційній сторінці власника, у
+своєму браузері, власні документи або документи, подані вам на розгляд.
+Компоненти інших авторів зберігають власні ліцензії. Щоб отримати дозвіл,
+зверніться до власника.
