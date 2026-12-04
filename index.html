@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>Перевірка оформлення роботи</title>
+  <link rel="stylesheet" href="bootstrap.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-body-tertiary">
+  <main class="container py-4">
+    <h1 class="h3">Перевірка оформлення роботи</h1>
+    <p class="text-body-secondary">Файл перевіряється у вашому браузері й нікуди не надсилається.</p>
+    <form id="form" class="card card-body mb-3">
+      <div class="row g-3">
+        <div class="col-12 col-md-8">
+          <label for="preset" class="form-label">Тип роботи</label>
+          <select id="preset" class="form-select" required disabled></select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label for="level" class="form-label">Рівень</label>
+          <select id="level" class="form-select" disabled></select>
+        </div>
+        <div class="col-12">
+          <label for="file" class="form-label">Документ Word (.docx)</label>
+          <input id="file" type="file" accept=".docx" class="form-control" required>
+        </div>
+        <div class="col-12 d-grid d-sm-block">
+          <button id="go" type="submit" class="btn btn-primary" disabled>Перевірити</button>
+        </div>
+      </div>
+    </form>
+    <div id="state" class="alert alert-secondary" role="status">Завантажую перевірку…</div>
+    <p class="small mb-1">Це самоперевірка, а не оцінювання: рішення щодо роботи ухвалює викладач.</p>
+    <p id="unjudged" class="small mb-3"></p>
+    <section id="result" class="mb-3" hidden>
+      <h2 class="h5" id="summary"></h2>
+      <p id="round" class="mb-2"></p>
+      <div class="d-grid gap-2 d-sm-flex mb-2">
+        <a id="copy" class="btn btn-success" hidden>Завантажити Word з коментарями</a>
+        <a id="page" class="btn btn-outline-secondary" hidden>Завантажити звіт HTML</a>
+      </div>
+      <p class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
+      <div id="findings"></div>
+    </section>
+    <details class="mb-3">
+      <summary class="h5">Що перевіряє цей тип роботи</summary>
+      <div id="about"></div>
+    </details>
+    <details>
+      <summary class="h5">Чого немає в браузерній версії</summary>
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-pdf" data-refused="check --pdf" disabled><label class="form-check-label" for="no-pdf">Перевірка за PDF роботи</label><small class="d-block text-body-secondary"></small></div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-sign" data-refused="verify-signature" disabled><label class="form-check-label" for="no-sign">Перевірка електронного підпису</label><small class="d-block text-body-secondary"></small></div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-fix" data-refused="fix" disabled><label class="form-check-label" for="no-fix">Автоматичне виправлення</label><small class="d-block text-body-secondary"></small></div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-config" data-refused="check --config" disabled><label class="form-check-label" for="no-config">Власна конфігурація викладача</label><small class="d-block text-body-secondary"></small></div>
+    </details>
+    <p class="small text-body-secondary mt-3 mb-0">Не прикріплюйте роботи до відгуків і повідомлень про помилки: опишіть, яке правило і що саме сказано неправильно.</p>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
