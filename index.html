@@ -24,6 +24,13 @@
           <select id="level" class="form-select" disabled></select>
         </div>
         <div class="col-12">
+          <label for="config" class="form-label">Власна конфігурація викладача (.json або .toml, необов'язково)</label>
+          <div class="input-group">
+            <input id="config" type="file" accept=".json,.toml" class="form-control" disabled>
+            <button id="unload" type="button" class="btn btn-outline-secondary" hidden>Прибрати</button>
+          </div>
+        </div>
+        <div class="col-12">
           <label for="file" class="form-label">Документ Word (.docx)</label>
           <input id="file" type="file" accept=".docx" class="form-control" required>
         </div>
@@ -55,7 +62,6 @@
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-sign" data-refused="verify-signature" disabled><label class="form-check-label" for="no-sign">Перевірка електронного підпису</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-fix" data-refused="fix" disabled><label class="form-check-label" for="no-fix">Автоматичне виправлення</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
-      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-config" data-refused="check --config" disabled><label class="form-check-label" for="no-config">Власна конфігурація викладача</label><small class="d-block text-body-secondary"></small></div>
     </details>
     <p class="small text-body-secondary mt-3 mb-0">Не прикріплюйте роботи до відгуків і повідомлень про помилки: опишіть, яке правило і що саме сказано неправильно.</p>
     <p class="small text-body-secondary mb-0">© 2026 Віктор Желізко. Особиста авторська робота: будь-яке використання без письмового дозволу заборонено, крім перевірки на цій сторінці своїх або поданих вам на розгляд документів. <a href="LICENSE.txt">Ліцензія</a></p>

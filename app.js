@@ -2,16 +2,23 @@ import * as view from "./view.js";
 
 const CALL_MS = 300000;
 const MAX_BYTES = 50 * 1024 * 1024;
+const MAX_CONFIG_BYTES = 1024 * 1024;
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const SUFFIX = " (перевірено)";
 
 const byId = (id) => document.getElementById(id);
-const [form, preset, level, file, go, state, result, about] = ["form", "preset", "level", "file", "go", "state", "result", "about"].map(byId);
+const [form, preset, level, file, go, state, result, about, own, unload] =
+  ["form", "preset", "level", "file", "go", "state", "result", "about", "config", "unload"].map(byId);
 const waiting = new Map();
 const described = new Map();
 let worker;
 let presets = [];
 let number = 0;
+let config = null;
+let loads = 0;
+let up = false;
+let picked = "";
+const ownType = new Option("За конфігурацією викладача", "");
 
 function say(text, kind = "secondary") {
   state.textContent = text;
@@ -56,35 +63,95 @@ function ask(call, data = {}, transfer = []) {
   });
 }
 
-async function describe(id, rank) {
-  const key = `${id} ${rank}`;
+function chosen() {
+  return { preset: config ? "" : preset.value, level: level.value, config };
+}
+
+async function describe(named) {
+  const key = `${named.config?.number ?? named.preset} ${named.level}`;
   if (!described.has(key)) {
-    const answer = await ask("about", { preset: id, level: rank });
+    const answer = await ask("about", named);
     if (answer.error) throw new Error(answer.error);
     described.set(key, answer);
   }
   return described.get(key);
 }
 
-async function show() {
-  const chosen = [preset.value, level.value];
+const same = (named) => JSON.stringify([named.preset, named.level, named.config?.number]) ===
+  JSON.stringify([chosen().preset, level.value, config?.number]);
+
+function clear() {
   result.hidden = true;
   byId("unjudged").textContent = "";
+  about.replaceChildren();
+  say("");
+}
+
+async function show() {
+  const named = chosen();
+  clear();
+  if (up) say("Читаю вимоги…");
   try {
-    const answer = await describe(...chosen);
-    if (chosen[0] !== preset.value || chosen[1] !== level.value) return;
+    const answer = await describe(named);
+    if (!same(named)) return;
+    if (up) say("");
     byId("unjudged").textContent = view.unjudged(answer);
     about.replaceChildren(...view.preset(answer));
   } catch (error) {
-    say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
+    if (same(named)) say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
   }
 }
 
-function levels() {
-  const chosen = presets.find((entry) => entry.id === preset.value);
-  level.replaceChildren(...(chosen?.levels ?? []).map((name) => new Option(view.levelName(name), name)));
+function offerLevels(names) {
+  level.replaceChildren(...names.map((name) => new Option(view.levelName(name), name)));
   level.disabled = level.options.length < 2;
-  return show();
+}
+
+async function levels() {
+  if (config && !ownType.isConnected) {
+    picked = preset.value;
+    preset.append(ownType);
+    ownType.selected = true;
+  } else if (!config && ownType.isConnected) {
+    ownType.remove();
+    preset.value = picked;
+  }
+  preset.disabled = Boolean(config);
+  unload.hidden = !config;
+  if (!config) {
+    go.disabled = !up;
+    offerLevels(presets.find((entry) => entry.id === preset.value)?.levels ?? []);
+    return show();
+  }
+  const loaded = config;
+  go.disabled = true;
+  offerLevels([]);
+  clear();
+  say("Читаю конфігурацію…");
+  try {
+    const answer = await describe(chosen());
+    if (config !== loaded) return;
+    offerLevels(answer.levels);
+  } catch {
+    if (config !== loaded) return;
+  }
+  await show();
+  if (config === loaded) go.disabled = !up;
+}
+
+async function load() {
+  const chosenFile = own.files[0];
+  const number = ++loads;
+  config = null;
+  if (chosenFile && chosenFile.size > MAX_CONFIG_BYTES) {
+    own.value = "";
+    await levels();
+    return say("Файл конфігурації завеликий: понад 1 МБ.", "danger");
+  }
+  const bytes = chosenFile ? await chosenFile.arrayBuffer() : null;
+  if (number !== loads) return;
+  config = chosenFile ? { number, name: chosenFile.name, bytes } : null;
+  return levels();
 }
 
 function offer(link, bytes, type, name) {
@@ -108,6 +175,11 @@ function report({ answer, comments, report: page }, rules, name) {
 
 preset.addEventListener("change", levels);
 level.addEventListener("change", show);
+own.addEventListener("change", load);
+unload.addEventListener("click", () => {
+  own.value = "";
+  load();
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -115,15 +187,15 @@ form.addEventListener("submit", async (event) => {
   if (!work || go.disabled) return;
   result.hidden = true;
   if (work.size > MAX_BYTES) return say("Файл завеликий: понад 50 МБ.", "danger");
-  const chosen = { preset: preset.value, level: level.value };
-  const locked = [go, preset, level].map((control) => [control, control.disabled]);
+  const named = chosen();
+  const locked = [go, preset, level, own, unload].map((control) => [control, control.disabled]);
   for (const [control] of locked) control.disabled = true;
   say("Перевіряю…");
   const started = performance.now();
   try {
-    const rules = await describe(chosen.preset, chosen.level);
+    const rules = await describe(named);
     const bytes = await work.arrayBuffer();
-    const done = await ask("check", { bytes, name: work.name, ...chosen }, [bytes]);
+    const done = await ask("check", { bytes, name: work.name, ...named }, [bytes]);
     if (done.answer.error) say(`Не вдалося перевірити: ${done.answer.error}`, "danger");
     else {
       report(done, rules, work.name);
@@ -145,8 +217,9 @@ try {
   view.closed(first.capability);
   preset.replaceChildren(...view.presets(presets));
   preset.value = first.site.preset;
-  preset.disabled = false;
   await levels();
+  up = true;
+  own.disabled = false;
   go.disabled = false;
   say("");
   console.log(`docfmt: ready ${Math.round(performance.now() - opened)} ms, ${presets.length} presets`);

@@ -23,6 +23,23 @@ function written(py, path) {
   return py.FS.analyzePath(path).exists ? py.FS.readFile(path) : null;
 }
 
+function stored(py, folder, name, bytes) {
+  py.FS.mkdirTree(folder);
+  const path = `${folder}/${name.replace(/[/\\\0]/g, "_").slice(-100)}`;
+  py.FS.writeFile(path, new Uint8Array(bytes));
+  return path;
+}
+
+function withConfig(py, config, call) {
+  if (!config) return call("");
+  const path = stored(py, "/config", config.name, config.bytes);
+  try {
+    return call(path);
+  } finally {
+    py.FS.unlink(path);
+  }
+}
+
 const ready = start();
 
 const calls = {
@@ -30,17 +47,15 @@ const calls = {
     const { page, site } = await ready;
     return { presets: JSON.parse(page.presets()), capability: JSON.parse(page.capability()), site };
   },
-  async about({ preset, level }) {
-    const { page } = await ready;
-    return JSON.parse(page.about(preset, level));
-  },
-  async check({ bytes, name, preset, level }) {
+  async about({ preset, level, config }) {
     const { py, page } = await ready;
-    py.FS.mkdirTree("/work");
-    const path = `/work/${name.replace(/[/\\\0]/g, "_").slice(-100)}`;
-    py.FS.writeFile(path, new Uint8Array(bytes));
+    return withConfig(py, config, (loaded) => JSON.parse(page.about(preset, level, loaded)));
+  },
+  async check({ bytes, name, preset, level, config }) {
+    const { py, page } = await ready;
+    const path = stored(py, "/work", name, bytes);
     try {
-      const answer = JSON.parse(page.run(path, preset, level, "/out"));
+      const answer = withConfig(py, config, (loaded) => JSON.parse(page.run(path, preset, level, "/out", loaded)));
       return { answer, comments: written(py, "/out/comments.docx"), report: written(py, "/out/report.html") };
     } finally {
       py.FS.unlink(path);
