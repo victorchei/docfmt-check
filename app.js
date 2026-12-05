@@ -3,12 +3,16 @@ import * as view from "./view.js";
 const CALL_MS = 300000;
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_CONFIG_BYTES = 1024 * 1024;
-const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const SUFFIX = " (перевірено)";
+const OFFERS = [
+  ["copy", "comments.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ["page", "report.html", "text/html"],
+  ["json", "results.json", "application/json"],
+  ["bundle", "all.zip", "application/zip"],
+];
 
 const byId = (id) => document.getElementById(id);
-const [form, preset, level, file, go, state, result, about, own, unload] =
-  ["form", "preset", "level", "file", "go", "state", "result", "about", "config", "unload"].map(byId);
+const [form, preset, level, file, go, state, result, about, own, unload, wanted] =
+  ["form", "preset", "level", "file", "go", "state", "result", "about", "config", "unload", "wanted"].map(byId);
 const waiting = new Map();
 const described = new Map();
 let worker;
@@ -162,14 +166,13 @@ function offer(link, bytes, type, name) {
   link.download = name;
 }
 
-function report({ answer, comments, report: page }, rules, name) {
+function report({ answer, files }, rules) {
   const { total, round, groups } = view.findings(answer, rules);
   byId("summary").textContent = total;
   byId("round").textContent = round;
   byId("findings").replaceChildren(...groups);
-  const stem = name.replace(/\.docx$/i, "").replace(SUFFIX, "");
-  offer(byId("copy"), comments, DOCX, `${stem}${SUFFIX}.docx`);
-  offer(byId("page"), page, "text/html", `${stem} (звіт).html`);
+  for (const [link, made, type] of OFFERS) offer(byId(link), files[made], type, answer.downloads?.[made]);
+  byId("again").hidden = !files["comments.docx"];
   result.hidden = false;
 }
 
@@ -188,17 +191,17 @@ form.addEventListener("submit", async (event) => {
   result.hidden = true;
   if (work.size > MAX_BYTES) return say("Файл завеликий: понад 50 МБ.", "danger");
   const named = chosen();
-  const locked = [go, preset, level, own, unload].map((control) => [control, control.disabled]);
+  const locked = [go, preset, level, own, unload, wanted].map((control) => [control, control.disabled]);
   for (const [control] of locked) control.disabled = true;
   say("Перевіряю…");
   const started = performance.now();
   try {
     const rules = await describe(named);
     const bytes = await work.arrayBuffer();
-    const done = await ask("check", { bytes, name: work.name, ...named }, [bytes]);
+    const done = await ask("check", { bytes, name: work.name, copy: wanted.checked, ...named }, [bytes]);
     if (done.answer.error) say(`Не вдалося перевірити: ${done.answer.error}`, "danger");
     else {
-      report(done, rules, work.name);
+      report(done, rules);
       say("");
     }
     console.log(`docfmt: check ${Math.round(performance.now() - started)} ms, ${done.answer.findings?.length ?? 0} findings`);

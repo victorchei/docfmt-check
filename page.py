@@ -1,10 +1,13 @@
 """What the page asks of the entry point inside the browser; every answer is JSON."""
 import json
+import zipfile
 from pathlib import Path
 
 from docfmt_ztu import check, contract, describe, profiles, read_config
 
-COMMENTS, REPORT = "comments.docx", "report.html"
+COMMENTS, REPORT, RESULTS, BUNDLE = "comments.docx", "report.html", "results.json", "all.zip"
+SUFFIX = " (перевірено)"
+NAMES = {COMMENTS: f"{SUFFIX}.docx", REPORT: " (звіт).html", RESULTS: " (знахідки).json", BUNDLE: " (результати).zip"}
 
 
 def said(answer) -> str:
@@ -29,13 +32,28 @@ def about(preset: str, level: str, config: str = "") -> str:
     return said(describe(config=loaded, level=level or None))
 
 
-def run(docx: str, preset: str, level: str, folder: str, config: str = "") -> str:
+def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy: bool = True) -> str:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
-    for name in (COMMENTS, REPORT):
+    for name in NAMES:
         (out / name).unlink(missing_ok=True)
     try:
         named = {"config": read_config(Path(config))} if config else {"profile": preset}
     except ValueError as error:
         return said({"exit_code": 1, "error": str(error), "findings": []})
-    return said(check(Path(docx), level=level or None, render=False, comments=out / COMMENTS, html=out / REPORT, **named))
+    answer = check(Path(docx), level=level or None, render=False, comments=out / COMMENTS if copy else None,
+                   html=out / REPORT, **named)
+    if "error" not in answer:
+        answer["downloads"] = packed(out, answer, Path(docx).stem.replace(SUFFIX, ""))
+    return said(answer)
+
+
+def packed(out: Path, answer: dict, stem: str) -> dict:
+    """Write the findings as `check` answers without a copy, and one archive of every result; file -> download name."""
+    findings = [{key: value for key, value in finding.items() if key != "comment_id"} for finding in answer["findings"]]
+    (out / RESULTS).write_text(said(answer | {"findings": findings}), "utf-8")
+    offered = {file: stem + ending for file, ending in NAMES.items() if (out / file).is_file()}
+    with zipfile.ZipFile(out / BUNDLE, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for file, name in offered.items():
+            bundle.write(out / file, name)
+    return offered | {BUNDLE: stem + NAMES[BUNDLE]}

@@ -114,7 +114,7 @@ export function findings(answer, about) {
     `${about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule}: ${finding.reason}`));
   if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [element("ul", "mb-0", ...unchecked)]));
   const total = failed.length ? `Знайдено зауважень: ${failed.length}.` : "Зауважень не знайдено.";
-  const round = answer.own_comments
+  const round = answer.own_comments && "comments_closed" in answer
     ? `Порівняно з попередньою перевіркою: виправлено ${answer.comments_closed}, лишилось ${answer.comments_kept}, нових ${answer.comments_new}.`
     : "";
   return { total, round, groups };

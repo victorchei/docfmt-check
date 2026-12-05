@@ -34,6 +34,9 @@
           <label for="file" class="form-label">Документ Word (.docx)</label>
           <input id="file" type="file" accept=".docx" class="form-control" required>
         </div>
+        <div class="col-12">
+          <div class="form-check"><input class="form-check-input" id="wanted" type="checkbox" checked><label class="form-check-label" for="wanted">Додати копію Word з коментарями</label></div>
+        </div>
         <div class="col-12 d-grid d-sm-block">
           <button id="go" type="submit" class="btn btn-primary" disabled>Перевірити</button>
         </div>
@@ -45,11 +48,13 @@
     <section id="result" class="mb-3" hidden>
       <h2 class="h5" id="summary"></h2>
       <p id="round" class="mb-2"></p>
-      <div class="d-grid gap-2 d-sm-flex mb-2">
+      <div class="d-grid gap-2 d-sm-flex flex-sm-wrap mb-2">
+        <a id="bundle" class="btn btn-primary" hidden>Завантажити все разом (.zip)</a>
         <a id="copy" class="btn btn-success" hidden>Завантажити Word з коментарями</a>
         <a id="page" class="btn btn-outline-secondary" hidden>Завантажити звіт HTML</a>
+        <a id="json" class="btn btn-outline-secondary" hidden>Завантажити знахідки (JSON)</a>
       </div>
-      <p class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
+      <p id="again" class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
       <div id="findings"></div>
     </section>
     <details class="mb-3">

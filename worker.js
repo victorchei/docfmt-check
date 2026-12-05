@@ -51,12 +51,13 @@ const calls = {
     const { py, page } = await ready;
     return withConfig(py, config, (loaded) => JSON.parse(page.about(preset, level, loaded)));
   },
-  async check({ bytes, name, preset, level, config }) {
+  async check({ bytes, name, preset, level, config, copy }) {
     const { py, page } = await ready;
     const path = stored(py, "/work", name, bytes);
     try {
-      const answer = withConfig(py, config, (loaded) => JSON.parse(page.run(path, preset, level, "/out", loaded)));
-      return { answer, comments: written(py, "/out/comments.docx"), report: written(py, "/out/report.html") };
+      const answer = withConfig(py, config, (loaded) => JSON.parse(page.run(path, preset, level, "/out", loaded, copy)));
+      const files = Object.keys(answer.downloads ?? {}).map((file) => [file, written(py, `/out/${file}`)]);
+      return { answer, files: Object.fromEntries(files) };
     } finally {
       py.FS.unlink(path);
     }
