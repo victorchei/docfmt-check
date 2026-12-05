@@ -47,7 +47,7 @@ function word(value) {
   return value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-function allowed({ kind, value, unit }) {
+export function allowed({ kind, value, unit }) {
   const said = kind === "range" ? `від ${word(value[0])} до ${word(value[1])}` : word(value);
   const lead = { min: "не менше ", max: "не більше ", one_of: "одне з: ", any: "будь-яке " }[kind] ?? "";
   return `${lead}${said}${unit ? ` ${unit}` : ""}`;
@@ -62,12 +62,13 @@ function rules(about) {
   });
 }
 
-function values(about) {
+function values(about, extra) {
   const groups = grouped(about.values, (value) => value.path.split(".")[0]).map(([section, found]) => fold(`${section} (${found.length})`, found.map((value) =>
     element("div", "border-top py-1",
       element("code", "d-block", value.path),
       element("div", "text-break", allowed(value)),
-      element("small", "text-body-secondary d-block", value.source_title || value.source || "")))));
+      element("small", "text-body-secondary d-block", value.source_title || value.source || ""),
+      extra?.(value) ?? null))));
   return fold(`Значення вимог (${about.values.length})`, groups);
 }
 
@@ -78,12 +79,22 @@ export function unjudged(about) {
   return `У браузері не перевіряються: правил, що потребують верстки сторінок, — ${layout}; ще не реалізованих — ${later}. Перелік — у розділі «Що перевіряє цей тип роботи».`;
 }
 
-export function preset(about) {
+export function preset(about, extra) {
   const head = about.status === "approved"
     ? element("div", "alert alert-success py-2", "Вимоги затверджені.")
     : element("div", "alert alert-warning py-2", element("span", "badge text-bg-warning me-2", about.status === "draft" ? "чернетка" : "без статусу"),
       "Вимоги цього типу роботи ще не затверджені: результат орієнтовний.");
-  return [head, ...rules(about), values(about)].filter(Boolean);
+  return [head, ...rules(about), values(about, extra)].filter(Boolean);
+}
+
+export function deviations(edits, undo) {
+  return [...edits.values()].map(({ v, kind, unit, value }) => {
+    const back = element("button", "btn btn-sm btn-link p-0", "Скасувати");
+    back.type = "button";
+    back.addEventListener("click", () => undo(v.path));
+    return element("li", "list-group-item", element("code", "d-block", v.path),
+      element("div", "text-break", `Було: ${allowed(v)}. Стало: ${allowed({ kind, unit, value })}.`), back);
+  });
 }
 
 export function closed(capability) {

@@ -42,6 +42,15 @@
         </div>
       </div>
     </form>
+    <section id="edits" class="card card-body mb-3" hidden>
+      <h2 class="h5">Власні зміни вимог</h2>
+      <p class="small mb-2">Перевірка йде за зміненими вимогами. Вимоги типу роботи не змінюються: збережіть конфігурацію у файл і завантажте її наступного разу.</p>
+      <ul id="deviations" class="list-group mb-2"></ul>
+      <div class="d-grid gap-2 d-sm-flex">
+        <a id="own-copy" class="btn btn-success" hidden>Завантажити конфігурацію (.json)</a>
+        <button id="drop" type="button" class="btn btn-outline-secondary">Скинути всі зміни</button>
+      </div>
+    </section>
     <div id="state" class="alert alert-secondary" role="status">Завантажую перевірку…</div>
     <p class="small mb-1">Це самоперевірка, а не оцінювання: рішення щодо роботи ухвалює викладач.</p>
     <p id="unjudged" class="small mb-3"></p>

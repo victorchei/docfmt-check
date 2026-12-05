@@ -1,3 +1,4 @@
+import * as editor from "./editor.js";
 import * as view from "./view.js";
 
 const CALL_MS = 300000;
@@ -19,6 +20,9 @@ let worker;
 let presets = [];
 let number = 0;
 let config = null;
+let edits = new Map();
+let edited = null;
+let drafts = 0;
 let loads = 0;
 let up = false;
 let picked = "";
@@ -67,8 +71,12 @@ function ask(call, data = {}, transfer = []) {
   });
 }
 
-function chosen() {
+function base() {
   return { preset: config ? "" : preset.value, level: level.value, config };
+}
+
+function chosen() {
+  return edited ? { preset: "", level: level.value, config: edited } : base();
 }
 
 async function describe(named) {
@@ -82,7 +90,7 @@ async function describe(named) {
 }
 
 const same = (named) => JSON.stringify([named.preset, named.level, named.config?.number]) ===
-  JSON.stringify([chosen().preset, level.value, config?.number]);
+  JSON.stringify([base().preset, level.value, config?.number]);
 
 function clear() {
   result.hidden = true;
@@ -92,7 +100,7 @@ function clear() {
 }
 
 async function show() {
-  const named = chosen();
+  const named = base();
   clear();
   if (up) say("Читаю вимоги…");
   try {
@@ -100,7 +108,7 @@ async function show() {
     if (!same(named)) return;
     if (up) say("");
     byId("unjudged").textContent = view.unjudged(answer);
-    about.replaceChildren(...view.preset(answer));
+    about.replaceChildren(...view.preset(answer, named.config ? null : editing(answer.config_base)));
   } catch (error) {
     if (same(named)) unread(error);
   }
@@ -108,6 +116,67 @@ async function show() {
 
 function unread(error) {
   say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
+}
+
+function keep(next, made) {
+  edits = next;
+  edited = made;
+  const bytes = made?.bytes;
+  byId("edits").hidden = !edits.size;
+  byId("deviations").replaceChildren(...view.deviations(edits, undo));
+  offer(byId("own-copy"), bytes, "application/json", made?.name);
+  result.hidden = true;
+}
+
+async function amend(start, next) {
+  if (!next.size) return keep(next, null);
+  const was = edits;
+  const named = preset.value;
+  const id = `teacher-${named}`;
+  const text = JSON.stringify(editor.configOf(start, id, next, new Date().toLocaleDateString("sv")), null, 2);
+  const made = { number: `edit ${++drafts}`, name: `${id}.json`, bytes: new TextEncoder().encode(text), start };
+  const ready = go.disabled;
+  go.disabled = true;
+  try {
+    await describe({ preset: "", level: level.value, config: made });
+  } finally {
+    go.disabled = ready;
+  }
+  if (edits !== was || preset.value !== named || config) throw new Error("Вибір змінився: повторіть.");
+  keep(next, made);
+}
+
+function editing(start) {
+  if (!start) return null;
+  const change = (v, made) => {
+    const next = new Map(edits).set(v.path, { v, ...made });
+    if (editor.unchanged(v, made)) next.delete(v.path);
+    return amend(start, next);
+  };
+  return (value) => editor.control(value, () => edits.get(value.path), change);
+}
+
+async function relevel() {
+  await show();
+  if (!edits.size) return;
+  try {
+    const answer = await describe(base());
+    const found = (path, was) => answer.values.find((value) => value.path === path) ?? was;
+    await amend(answer.config_base, new Map([...edits].map(([path, edit]) => [path, { ...edit, v: found(path, edit.v) }])));
+  } catch (error) {
+    keep(new Map(), null);
+    say(`Власні зміни скинуто: ${error.message}`, "danger");
+  }
+}
+
+async function undo(path) {
+  const next = new Map(edits);
+  next.delete(path);
+  try {
+    await amend(edited.start, next);
+  } catch (error) {
+    say(`Не вдалося скасувати: ${error.message}`, "danger");
+  }
 }
 
 function offerLevels(names) {
@@ -151,6 +220,7 @@ async function levels() {
 async function load() {
   const chosenFile = own.files[0];
   const number = ++loads;
+  keep(new Map(), null);
   config = null;
   if (chosenFile && chosenFile.size > MAX_CONFIG_BYTES) {
     own.value = "";
@@ -181,8 +251,12 @@ function report({ answer, files }, rules) {
   result.hidden = false;
 }
 
-preset.addEventListener("change", levels);
-level.addEventListener("change", show);
+preset.addEventListener("change", () => {
+  keep(new Map(), null);
+  levels();
+});
+level.addEventListener("change", relevel);
+byId("drop").addEventListener("click", () => keep(new Map(), null));
 own.addEventListener("change", load);
 unload.addEventListener("click", () => {
   own.value = "";
@@ -197,7 +271,9 @@ form.addEventListener("submit", async (event) => {
   if (work.size > MAX_BYTES) return say("Файл завеликий: понад 50 МБ.", "danger");
   const named = chosen();
   const locked = [go, preset, level, own, unload, wanted].map((control) => [control, control.disabled]);
+  const frozen = [byId("about"), byId("edits")];
   for (const [control] of locked) control.disabled = true;
+  for (const section of frozen) section.inert = true;
   say("Перевіряю…");
   const started = performance.now();
   try {
@@ -214,6 +290,7 @@ form.addEventListener("submit", async (event) => {
     say(`Не вдалося перевірити: ${error.message}`, "danger");
   } finally {
     for (const [control, was] of locked) control.disabled = was;
+    for (const section of frozen) section.inert = false;
   }
 });
 
