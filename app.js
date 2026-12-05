@@ -102,8 +102,12 @@ async function show() {
     byId("unjudged").textContent = view.unjudged(answer);
     about.replaceChildren(...view.preset(answer));
   } catch (error) {
-    if (same(named)) say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
+    if (same(named)) unread(error);
   }
+}
+
+function unread(error) {
+  say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
 }
 
 function offerLevels(names) {
@@ -136,8 +140,9 @@ async function levels() {
     const answer = await describe(chosen());
     if (config !== loaded) return;
     offerLevels(answer.levels);
-  } catch {
-    if (config !== loaded) return;
+  } catch (error) {
+    if (config === loaded) unread(error);
+    return;
   }
   await show();
   if (config === loaded) go.disabled = !up;
