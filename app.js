@@ -23,6 +23,7 @@ let config = null;
 let edits = new Map();
 let edited = null;
 let drafts = 0;
+let issues = "";
 let loads = 0;
 let up = false;
 let picked = "";
@@ -118,6 +119,12 @@ function unread(error) {
   say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
 }
 
+function refresh() {
+  const link = byId("ask");
+  link.hidden = !edited || !issues;
+  if (!link.hidden) link.href = editor.request(issues, byId("wish").value, edited.text);
+}
+
 function keep(next, made) {
   edits = next;
   edited = made;
@@ -125,6 +132,7 @@ function keep(next, made) {
   byId("edits").hidden = !edits.size;
   byId("deviations").replaceChildren(...view.deviations(edits, undo));
   offer(byId("own-copy"), bytes, "application/json", made?.name);
+  refresh();
   result.hidden = true;
 }
 
@@ -134,7 +142,7 @@ async function amend(start, next) {
   const named = preset.value;
   const id = `teacher-${named}`;
   const text = JSON.stringify(editor.configOf(start, id, next, new Date().toLocaleDateString("sv")), null, 2);
-  const made = { number: `edit ${++drafts}`, name: `${id}.json`, bytes: new TextEncoder().encode(text), start };
+  const made = { number: `edit ${++drafts}`, name: `${id}.json`, bytes: new TextEncoder().encode(text), text, start };
   const ready = go.disabled;
   go.disabled = true;
   try {
@@ -257,6 +265,7 @@ preset.addEventListener("change", () => {
 });
 level.addEventListener("change", relevel);
 byId("drop").addEventListener("click", () => keep(new Map(), null));
+byId("wish").addEventListener("input", refresh);
 own.addEventListener("change", load);
 unload.addEventListener("click", () => {
   own.value = "";
@@ -300,6 +309,7 @@ try {
   const first = await ask("presets");
   presets = first.presets;
   view.closed(first.capability);
+  issues = first.site.issues ?? "";
   preset.replaceChildren(...view.presets(presets));
   preset.value = first.site.preset;
   await levels();

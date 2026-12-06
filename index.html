@@ -46,8 +46,14 @@
       <h2 class="h5">Власні зміни вимог</h2>
       <p class="small mb-2">Перевірка йде за зміненими вимогами. Вимоги типу роботи не змінюються: збережіть конфігурацію у файл і завантажте її наступного разу.</p>
       <ul id="deviations" class="list-group mb-2"></ul>
+      <div class="mb-2">
+        <label for="wish" class="form-label">Хочете, щоб ці вимоги стали готовим типом роботи? Опишіть, для кого вони</label>
+        <textarea id="wish" class="form-control" rows="2"></textarea>
+        <small class="text-body-secondary">У запит потрапляють лише цей опис і конфігурація: не додавайте документ чи персональні дані. Запит буде публічним на GitHub.</small>
+      </div>
       <div class="d-grid gap-2 d-sm-flex">
         <a id="own-copy" class="btn btn-success" hidden>Завантажити конфігурацію (.json)</a>
+        <a id="ask" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer" hidden>Запропонувати як готовий тип роботи (відкриється GitHub)</a>
         <button id="drop" type="button" class="btn btn-outline-secondary">Скинути всі зміни</button>
       </div>
     </section>

@@ -35,6 +35,21 @@ export function inOrder(picked, was) {
   return [...picked].sort((a, b) => place(a) - place(b));
 }
 
+const MAX_LINK = 7000;
+const NOTE = "Values only: no document and no personal data in this request.";
+
+export function request(issues, description, text) {
+  const config = JSON.parse(text);
+  const make = (shown) => {
+    const link = new URL(issues);
+    link.searchParams.set("title", `Preset request: based on ${config.meta.extends?.[0] ?? "a preset"}`);
+    link.searchParams.set("body", `${description.trim()}\n\n${NOTE}\n\n${shown}`);
+    return link.href;
+  };
+  const full = make("```json\n" + JSON.stringify(config, null, 2) + "\n```");
+  return full.length <= MAX_LINK ? full : make("The config is too long for a link: attach the downloaded file to this request.");
+}
+
 export function configOf(base, id, edits, day) {
   const config = { meta: { ...base.meta, id } };
   for (const [path, { v, kind, unit, value }] of edits) {
