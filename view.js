@@ -10,16 +10,12 @@ const OPEN_UP_TO = 5;
 
 export const levelName = (name) => LEVELS[name] ?? name;
 
-export function presets(entries) {
-  const named = entries.filter((entry) => entry.title).sort((a, b) => a.title.localeCompare(b.title, "uk"));
-  const generic = entries.filter((entry) => !entry.title);
-  const option = (entry) => new Option(`${entry.title || entry.id}${entry.status === "draft" ? " — чернетка" : ""}`, entry.id);
-  return [["Роботи кафедри", named], ["Загальні за ДСТУ", generic]].filter(([, found]) => found.length).map(([label, found]) => {
-    const made = element("optgroup", "", ...found.map(option));
-    made.label = label;
-    return made;
-  });
+export function presets(entries, order) {
+  const offered = order.map((id) => entries.find((entry) => entry.id === id)).filter(Boolean);
+  return offered.map((entry) => new Option(entry.title, entry.id));
 }
+
+export const draftNote = (entry) => (entry?.status === "draft" ? "Цей тип ще уточнюється: коментарі можуть змінитися." : "");
 
 function grouped(items, key) {
   const found = new Map();
@@ -103,30 +99,35 @@ export function closed(capability) {
   }
 }
 
-function group([id, found], about) {
+function group([id, found], about, line) {
   const rule = about.rules.find((entry) => entry.id === id);
   const [label, color] = SEVERITY[found[0].severity] ?? [found[0].severity, "text-bg-secondary"];
   const items = found.map((finding) => element("li", "list-group-item",
-    element("div", "fw-semibold text-break", finding.where),
+    element("div", "fw-semibold text-break", finding.place ? `${finding.place}: ${finding.where}` : finding.where),
     element("div", "text-break", `Вимога: ${finding.expected || "—"}. У роботі: ${finding.actual || "—"}.`)));
-  const title = [element("span", `badge ${color} me-2`, label), `${rule?.title ?? id} (${found.length})`];
+  const title = [element("span", `badge ${color} me-2`, label), `${rule?.title ?? id} (${found.length})`,
+    line ? element("small", "text-body-secondary ms-2 place", line) : null].filter(Boolean);
   const body = [rule?.hint ? element("p", "my-2", `Як виправити: ${rule.hint}`) : null,
     element("ul", "list-group list-group-flush", ...items), element("small", "text-body-secondary", id)];
   return fold(title, body.filter(Boolean), found.length <= OPEN_UP_TO);
 }
 
+function kind(type, answer, about) {
+  const rules = type.rules.map((entry) => group([entry.rule,
+    entry.indices.map((index) => ({ ...answer.findings[index], place: answer.places?.[index]?.label }))], about, answer.rule_places?.[entry.rule]));
+  const made = fold(type.heading, rules, type.errors > 0, "card card-body p-2 mb-3 type");
+  made.dataset.type = type.id;
+  return made;
+}
+
 export function findings(answer, about) {
-  const failed = answer.findings.filter((finding) => finding.status === "fail");
-  const order = Object.keys(SEVERITY);
-  failed.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
-  const groups = grouped(failed, (finding) => finding.rule).map((entry) => group(entry, about));
+  const groups = answer.groups.map((type) => kind(type, answer, about));
   const skipped = answer.findings.filter((finding) => finding.status === "not_checked");
   const unchecked = skipped.map((finding) => element("li", "",
     `${about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule}: ${finding.reason}`));
   if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [element("ul", "mb-0", ...unchecked)]));
-  const total = failed.length ? `Знайдено зауважень: ${failed.length}.` : "Зауважень не знайдено.";
   const round = answer.own_comments && "comments_closed" in answer
     ? `Порівняно з попередньою перевіркою: виправлено ${answer.comments_closed}, лишилось ${answer.comments_kept}, нових ${answer.comments_new}.`
     : "";
-  return { total, round, groups };
+  return { total: answer.summary, round, groups };
 }

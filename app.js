@@ -1,15 +1,14 @@
 import * as editor from "./editor.js";
+import { bind, offer, report } from "./result.js";
+import * as steps from "./steps.js";
 import * as view from "./view.js";
 
 const CALL_MS = 300000;
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_CONFIG_BYTES = 1024 * 1024;
-const OFFERS = [
-  ["copy", "comments.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
-  ["page", "report.html", "text/html"],
-  ["json", "results.json", "application/json"],
-  ["bundle", "all.zip", "application/zip"],
-];
+const FETCH_MS = 60000;
+const LOAD_LIMIT_MS = 80000;
+const LOAD_ADVICE = "Оновіть сторінку й перевірте з'єднання.";
 
 const byId = (id) => document.getElementById(id);
 const [form, preset, level, file, go, state, result, about, own, unload, wanted] =
@@ -27,7 +26,37 @@ let issues = "";
 let loads = 0;
 let up = false;
 let picked = "";
+let shown = 0;
 const ownType = new Option("За конфігурацією викладача", "");
+
+const roles = [...document.querySelectorAll("input[name=role]")];
+const another = byId("another");
+const [loading, loadingError] = ["loading", "loading-error"].map(byId);
+let loadTimer;
+
+function loadFailed(reason) {
+  loading.hidden = true;
+  loading.textContent = "";
+  loadingError.textContent = `Помилка завантаження перевірки${reason ? `: ${reason}` : ""}. ${LOAD_ADVICE}`;
+  loadingError.hidden = false;
+}
+
+function loadReady() {
+  clearTimeout(loadTimer);
+  loading.hidden = true;
+  loading.textContent = "";
+  loadingError.hidden = true;
+  loadingError.textContent = "";
+}
+const role = () => document.querySelector("input[name=role]:checked")?.value ?? "";
+const typed = () => Boolean(preset.value || config);
+
+function render() {
+  const now = steps.stepNow(role(), typed());
+  steps.showSteps(now, shown !== 0 && now !== shown);
+  steps.forRole(role());
+  shown = now;
+}
 
 function say(text, kind = "secondary") {
   state.textContent = text;
@@ -48,7 +77,7 @@ function restart() {
   };
   worker.onerror = (event) => {
     fail(new Error(event.message || "worker"));
-    restart();
+    if (up) restart();
   };
 }
 
@@ -109,7 +138,7 @@ async function show() {
     if (!same(named)) return;
     if (up) say("");
     byId("unjudged").textContent = view.unjudged(answer);
-    about.replaceChildren(...view.preset(answer, named.config ? null : editing(answer.config_base)));
+    about.replaceChildren(...view.preset(answer, named.config || role() !== "teacher" ? null : editing(answer.config_base)));
   } catch (error) {
     if (same(named)) unread(error);
   }
@@ -190,6 +219,7 @@ async function undo(path) {
 function offerLevels(names) {
   level.replaceChildren(...names.map((name) => new Option(view.levelName(name), name)));
   level.disabled = level.options.length < 2;
+  byId("level-box").hidden = level.disabled;
 }
 
 async function levels() {
@@ -203,9 +233,19 @@ async function levels() {
   }
   preset.disabled = Boolean(config);
   unload.hidden = !config;
+  if (config) byId("preset-note").textContent = "";
+  render();
+  if (!config && !preset.value) {
+    go.disabled = true;
+    byId("preset-note").textContent = "";
+    offerLevels([]);
+    return clear();
+  }
   if (!config) {
     go.disabled = !up;
-    offerLevels(presets.find((entry) => entry.id === preset.value)?.levels ?? []);
+    const entry = presets.find((offered) => offered.id === preset.value);
+    byId("preset-note").textContent = view.draftNote(entry);
+    offerLevels(entry?.levels ?? []);
     return show();
   }
   const loaded = config;
@@ -241,27 +281,30 @@ async function load() {
   return levels();
 }
 
-function offer(link, bytes, type, name) {
-  URL.revokeObjectURL(link.href);
-  link.hidden = !bytes;
-  if (!bytes) return;
-  link.href = URL.createObjectURL(new Blob([bytes], { type }));
-  link.download = name;
-}
-
-function report({ answer, files }, rules) {
-  const { total, round, groups } = view.findings(answer, rules);
-  byId("summary").textContent = total;
-  byId("round").textContent = round;
-  byId("findings").replaceChildren(...groups);
-  for (const [link, made, type] of OFFERS) offer(byId(link), files[made], type, answer.downloads?.[made]);
-  byId("again").hidden = !files["comments.docx"];
-  result.hidden = false;
-}
-
+bind();
 preset.addEventListener("change", () => {
   keep(new Map(), null);
+  another.hidden = true;
+  file.value = "";
   levels();
+});
+for (const choice of roles) {
+  choice.addEventListener("change", () => {
+    keep(new Map(), null);
+    another.hidden = true;
+    file.value = "";
+    own.value = "";
+    picked = "";
+    preset.value = "";
+    load();
+  });
+}
+another.addEventListener("click", () => {
+  another.hidden = true;
+  file.value = "";
+  result.hidden = true;
+  say("");
+  file.focus();
 });
 level.addEventListener("change", relevel);
 byId("drop").addEventListener("click", () => keep(new Map(), null));
@@ -277,9 +320,12 @@ form.addEventListener("submit", async (event) => {
   const work = file.files[0];
   if (!work || go.disabled) return;
   result.hidden = true;
-  if (work.size > MAX_BYTES) return say("Файл завеликий: понад 50 МБ.", "danger");
+  if (work.size > MAX_BYTES) {
+    file.value = "";
+    return say("Файл завеликий: понад 50 МБ.", "danger");
+  }
   const named = chosen();
-  const locked = [go, preset, level, own, unload, wanted].map((control) => [control, control.disabled]);
+  const locked = [go, preset, level, own, unload, wanted, ...roles].map((control) => [control, control.disabled]);
   const frozen = [byId("about"), byId("edits")];
   for (const [control] of locked) control.disabled = true;
   for (const section of frozen) section.inert = true;
@@ -289,15 +335,19 @@ form.addEventListener("submit", async (event) => {
     const rules = await describe(named);
     const bytes = await work.arrayBuffer();
     const done = await ask("check", { bytes, name: work.name, copy: wanted.checked, ...named }, [bytes]);
-    if (done.answer.error) say(`Не вдалося перевірити: ${done.answer.error}`, "danger");
-    else {
+    if (done.answer.error) {
+      file.value = "";
+      say(`Не вдалося перевірити: ${done.answer.error}`, "danger");
+    } else {
       report(done, rules);
       say("");
     }
     console.log(`docfmt: check ${Math.round(performance.now() - started)} ms, ${done.answer.findings?.length ?? 0} findings`);
   } catch (error) {
+    file.value = "";
     say(`Не вдалося перевірити: ${error.message}`, "danger");
   } finally {
+    another.hidden = false;
     for (const [control, was] of locked) control.disabled = was;
     for (const section of frozen) section.inert = false;
   }
@@ -305,19 +355,25 @@ form.addEventListener("submit", async (event) => {
 
 restart();
 const opened = performance.now();
+loadTimer = setTimeout(() => loadFailed(""), LOAD_LIMIT_MS);
 try {
+  const site = await (await fetch("site.json", { signal: AbortSignal.timeout(FETCH_MS) })).json();
+  issues = site.issues ?? "";
+  if (site.version && site.published) byId("release").textContent = `Версія ${site.version}, остання публікація ${site.published}`;
+  presets = site.offer;
+  preset.replaceChildren(new Option("Оберіть тип роботи", ""), ...view.presets(presets, presets.map((entry) => entry.id)));
+  render();
   const first = await ask("presets");
-  presets = first.presets;
   view.closed(first.capability);
-  issues = first.site.issues ?? "";
-  preset.replaceChildren(...view.presets(presets));
-  preset.value = first.site.preset;
-  await levels();
+  const offered = first.capability.presets;
+  if (!offered?.length || presets.some((entry) => !offered.includes(entry.id))) throw new Error("ця версія перевірки не називає типів робіт сторінки");
   up = true;
+  loadReady();
   own.disabled = false;
-  go.disabled = false;
+  go.disabled = !typed();
   say("");
   console.log(`docfmt: ready ${Math.round(performance.now() - opened)} ms, ${presets.length} presets`);
 } catch (error) {
-  say(`Перевірка не завантажилась: ${error.message}`, "danger");
+  clearTimeout(loadTimer);
+  loadFailed(error.message);
 }

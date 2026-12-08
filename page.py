@@ -3,7 +3,7 @@ import json
 import zipfile
 from pathlib import Path
 
-from docfmt_ztu import check, contract, describe, profiles, read_config
+from docfmt_ztu import check, contract, describe, placed, profiles, read_config, summarize
 
 COMMENTS, REPORT, RESULTS, BUNDLE = "comments.docx", "report.html", "results.json", "all.zip"
 SUFFIX = " (перевірено)"
@@ -45,6 +45,7 @@ def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy:
                    html=out / REPORT, **named)
     if "error" not in answer:
         answer["downloads"] = packed(out, answer, Path(docx).stem.replace(SUFFIX, ""))
+        answer |= summarize(answer["findings"]) | placed(Path(docx), answer["findings"])
     return said(answer)
 
 

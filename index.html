@@ -12,35 +12,48 @@
 <body class="bg-body-tertiary">
   <main class="container py-4">
     <h1 class="h3">Перевірка оформлення роботи</h1>
+    <p class="small text-body-secondary mb-1" id="release" role="status"></p>
     <p class="text-body-secondary">Файл перевіряється у вашому браузері й нікуди не надсилається.</p>
     <form id="form" class="card card-body mb-3">
-      <div class="row g-3">
-        <div class="col-12 col-md-8">
-          <label for="preset" class="form-label">Тип роботи</label>
-          <select id="preset" class="form-select" required disabled></select>
-        </div>
-        <div class="col-12 col-md-4">
+      <section data-step="1" class="mb-3">
+        <h2 class="h5" tabindex="-1" data-heading>Крок 1 з 3: хто ви</h2>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="role" id="role-student" value="student"><label class="form-check-label" for="role-student">Студент</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="role" id="role-teacher" value="teacher"><label class="form-check-label" for="role-teacher">Викладач</label></div>
+      </section>
+      <section data-step="2" class="mb-3" hidden>
+        <h2 class="h5" tabindex="-1" data-heading>Крок 2 з 3: яка робота</h2>
+        <label for="preset" class="form-label">Тип роботи</label>
+        <select id="preset" class="form-select" required aria-describedby="preset-note"></select>
+        <small id="preset-note" class="form-text text-body-secondary"></small>
+        <div id="level-box" class="mt-2" hidden>
           <label for="level" class="form-label">Рівень</label>
           <select id="level" class="form-select" disabled></select>
         </div>
-        <div class="col-12">
-          <label for="config" class="form-label">Власна конфігурація викладача (.json або .toml, необов'язково)</label>
-          <div class="input-group">
-            <input id="config" type="file" accept=".json,.toml" class="form-control" disabled>
-            <button id="unload" type="button" class="btn btn-outline-secondary" hidden>Прибрати</button>
+      </section>
+      <section data-step="3" hidden>
+        <h2 class="h5" tabindex="-1" data-heading>Крок 3 з 3: завантаження роботи</h2>
+        <div class="row g-3">
+          <div class="col-12" data-for="teacher" hidden>
+            <label for="config" class="form-label">Власні вимоги викладача (.json або .toml, необов'язково)</label>
+            <div class="input-group">
+              <input id="config" type="file" accept=".json,.toml" class="form-control" disabled>
+              <button id="unload" type="button" class="btn btn-outline-secondary" hidden>Прибрати</button>
+            </div>
+          </div>
+          <div class="col-12">
+            <label for="file" class="form-label">Документ Word (.docx)</label>
+            <input id="file" type="file" accept=".docx" class="form-control" required>
+            <div id="loading" class="small text-body-secondary mt-1" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Завантажую перевірку…</div>
+            <div id="loading-error" class="alert alert-danger mt-2 mb-0" role="alert" hidden></div>
+          </div>
+          <div class="col-12">
+            <div class="form-check"><input class="form-check-input" id="wanted" type="checkbox" checked><label class="form-check-label" for="wanted">Додати копію Word з коментарями</label></div>
+          </div>
+          <div class="col-12 d-grid d-sm-block">
+            <button id="go" type="submit" class="btn btn-primary" disabled aria-describedby="loading">Перевірити</button>
           </div>
         </div>
-        <div class="col-12">
-          <label for="file" class="form-label">Документ Word (.docx)</label>
-          <input id="file" type="file" accept=".docx" class="form-control" required>
-        </div>
-        <div class="col-12">
-          <div class="form-check"><input class="form-check-input" id="wanted" type="checkbox" checked><label class="form-check-label" for="wanted">Додати копію Word з коментарями</label></div>
-        </div>
-        <div class="col-12 d-grid d-sm-block">
-          <button id="go" type="submit" class="btn btn-primary" disabled>Перевірити</button>
-        </div>
-      </div>
+      </section>
     </form>
     <section id="edits" class="card card-body mb-3" hidden>
       <h2 class="h5">Власні зміни вимог</h2>
@@ -57,9 +70,12 @@
         <button id="drop" type="button" class="btn btn-outline-secondary">Скинути всі зміни</button>
       </div>
     </section>
-    <div id="state" class="alert alert-secondary" role="status">Завантажую перевірку…</div>
+    <div id="state" class="alert alert-secondary" role="status" hidden></div>
+    <button id="another" type="button" class="btn btn-outline-primary mb-3" hidden>Перевірити іншу роботу</button>
     <p class="small mb-1">Це самоперевірка, а не оцінювання: рішення щодо роботи ухвалює викладач.</p>
-    <p id="unjudged" class="small mb-3"></p>
+    <div data-from="3" hidden>
+      <p id="unjudged" class="small mb-3"></p>
+    </div>
     <section id="result" class="mb-3" hidden>
       <h2 class="h5" id="summary"></h2>
       <p id="round" class="mb-2"></p>
@@ -67,23 +83,28 @@
         <a id="bundle" class="btn btn-primary" hidden>Завантажити все разом (.zip)</a>
         <a id="copy" class="btn btn-success" hidden>Завантажити Word з коментарями</a>
         <a id="page" class="btn btn-outline-secondary" hidden>Завантажити звіт HTML</a>
+        <a id="view" class="btn btn-outline-secondary" target="_blank" rel="noopener" hidden>Відкрити звіт HTML у новій вкладці</a>
         <a id="json" class="btn btn-outline-secondary" hidden>Завантажити знахідки (JSON)</a>
       </div>
       <p id="again" class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
+      <div id="fold-all" class="mb-2" hidden>
+        <button type="button" id="collapse" class="btn btn-sm btn-outline-secondary">Згорнути все</button>
+        <button type="button" id="expand" class="btn btn-sm btn-outline-secondary">Розгорнути все</button>
+      </div>
       <div id="findings"></div>
     </section>
-    <details class="mb-3">
+    <details class="mb-3" data-from="3" hidden>
       <summary class="h5">Що перевіряє цей тип роботи</summary>
       <div id="about"></div>
     </details>
-    <details>
+    <details data-from="3" hidden>
       <summary class="h5">Чого немає в браузерній версії</summary>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-pdf" data-refused="check --pdf" disabled><label class="form-check-label" for="no-pdf">Перевірка за PDF роботи</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-sign" data-refused="verify-signature" disabled><label class="form-check-label" for="no-sign">Перевірка електронного підпису</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-fix" data-refused="fix" disabled><label class="form-check-label" for="no-fix">Автоматичне виправлення</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
     </details>
-    <p class="small text-body-secondary mt-3 mb-0">Не прикріплюйте роботи до відгуків і повідомлень про помилки: опишіть, яке правило і що саме сказано неправильно.</p>
+    <p class="small text-body-secondary mt-3 mb-0">До відгуків і повідомлень про помилки можна прикріпити роботу, щоб було видно, що і де не так; вкажіть також правило і що саме сказано неправильно.</p>
     <p class="small text-body-secondary mb-0">© 2026 Віктор Желізко. Особиста авторська робота: будь-яке використання без письмового дозволу заборонено, крім перевірки на цій сторінці своїх або поданих вам на розгляд документів. <a href="LICENSE.txt">Ліцензія</a></p>
   </main>
   <script type="module" src="app.js"></script>
