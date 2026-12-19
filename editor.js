@@ -1,4 +1,4 @@
-import { element } from "./view.js";
+import { element, explain } from "./view.js";
 
 const KINDS = { eq: "дорівнює", min: "не менше", max: "не більше", range: "від і до", one_of: "одне з" };
 const YES_NO = [["true", "так"], ["false", "ні"]];
@@ -136,7 +136,7 @@ function form(v, shown, apply, close) {
       await apply(v, { kind, unit: units ? units.value : v.unit, value: parse(v, kind, current.read()) });
       close();
     } catch (error) {
-      refused.textContent = error.message;
+      refused.textContent = explain(error);
     } finally {
       save.disabled = false;
     }

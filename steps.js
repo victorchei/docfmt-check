@@ -17,6 +17,34 @@ export function showSteps(now, moved) {
   if (moved && !arrowing) document.querySelector(`[data-step="${now}"] [data-heading]`)?.focus();
 }
 
+export function lock(controls, sections) {
+  document.getElementById("done").textContent = "";
+  const was = controls.map((control) => [control, control.disabled]);
+  for (const control of controls) control.disabled = true;
+  for (const section of sections) section.inert = true;
+  return () => {
+    for (const [control, disabled] of was) control.disabled = disabled;
+    for (const section of sections) section.inert = false;
+  };
+}
+
+export function loadFailed(reason) {
+  const [loading, error] = ["loading", "loading-error"].map((id) => document.getElementById(id));
+  loading.hidden = true;
+  loading.textContent = "";
+  error.textContent = `Помилка завантаження перевірки${reason ? `: ${reason}` : ""}. Оновіть сторінку й перевірте з'єднання.`;
+  error.hidden = false;
+}
+
+export function loadReady() {
+  const [loading, error] = ["loading", "loading-error"].map((id) => document.getElementById(id));
+  loading.hidden = true;
+  loading.textContent = "";
+  error.hidden = true;
+  error.textContent = "";
+}
+
 export function forRole(role) {
   for (const part of document.querySelectorAll("[data-for]")) part.hidden = part.dataset.for !== role;
+  document.body.dataset.role = role;
 }

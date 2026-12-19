@@ -1,7 +1,51 @@
+body {
+  --bs-link-color: #0a58ca;
+  --bs-link-color-rgb: 10, 88, 202;
+}
+
 main {
   max-width: 60rem;
 }
 
+.btn-outline-primary {
+  --bs-btn-color: #0a58ca;
+  --bs-btn-border-color: #0a58ca;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: #565e64;
+  --bs-btn-border-color: #565e64;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn,
+.form-select,
+.form-control,
+summary {
+  min-height: 2.75rem;
+}
+
+summary {
+  padding-block: 0.5rem;
+}
+
+.form-check-label {
+  padding-block: 0.625rem;
+}
+
+.form-check-input {
+  margin-top: 0.875rem;
+}
+
 code {
   overflow-wrap: anywhere;
+}
+
+body[data-role="student"] .expert {
+  display: none !important;
 }

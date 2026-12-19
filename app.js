@@ -1,23 +1,20 @@
+import { ask, start } from "./calls.js";
 import * as editor from "./editor.js";
 import { bind, offer, report } from "./result.js";
 import * as steps from "./steps.js";
 import * as view from "./view.js";
 
-const CALL_MS = 300000;
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_CONFIG_BYTES = 1024 * 1024;
 const FETCH_MS = 60000;
 const LOAD_LIMIT_MS = 80000;
-const LOAD_ADVICE = "Оновіть сторінку й перевірте з'єднання.";
+const KEPT_REQUIREMENTS = 8;
 
 const byId = (id) => document.getElementById(id);
 const [form, preset, level, file, go, state, result, about, own, unload, wanted] =
   ["form", "preset", "level", "file", "go", "state", "result", "about", "config", "unload", "wanted"].map(byId);
-const waiting = new Map();
 const described = new Map();
-let worker;
 let presets = [];
-let number = 0;
 let config = null;
 let edits = new Map();
 let edited = null;
@@ -26,30 +23,21 @@ let issues = "";
 let loads = 0;
 let up = false;
 let picked = "";
+let usable = false;
+let pending = 0;
+let checking = false;
 let shown = 0;
 const ownType = new Option("За конфігурацією викладача", "");
 
 const roles = [...document.querySelectorAll("input[name=role]")];
 const another = byId("another");
-const [loading, loadingError] = ["loading", "loading-error"].map(byId);
 let loadTimer;
-
-function loadFailed(reason) {
-  loading.hidden = true;
-  loading.textContent = "";
-  loadingError.textContent = `Помилка завантаження перевірки${reason ? `: ${reason}` : ""}. ${LOAD_ADVICE}`;
-  loadingError.hidden = false;
-}
-
-function loadReady() {
-  clearTimeout(loadTimer);
-  loading.hidden = true;
-  loading.textContent = "";
-  loadingError.hidden = true;
-  loadingError.textContent = "";
-}
 const role = () => document.querySelector("input[name=role]:checked")?.value ?? "";
 const typed = () => Boolean(preset.value || config);
+
+function arm() {
+  go.disabled = !up || !typed() || !usable || pending > 0 || checking;
+}
 
 function render() {
   const now = steps.stepNow(role(), typed());
@@ -64,43 +52,6 @@ function say(text, kind = "secondary") {
   state.hidden = !text;
 }
 
-function restart() {
-  worker?.terminate();
-  worker = new Worker("worker.js", { type: "module" });
-  worker.onmessage = ({ data }) => {
-    const call = waiting.get(data.id);
-    if (!call) return;
-    waiting.delete(data.id);
-    clearTimeout(call.timer);
-    if (data.error) call.reject(new Error(data.error));
-    else call.resolve(data.result);
-  };
-  worker.onerror = (event) => {
-    fail(new Error(event.message || "worker"));
-    if (up) restart();
-  };
-}
-
-function fail(error) {
-  for (const call of waiting.values()) {
-    clearTimeout(call.timer);
-    call.reject(error);
-  }
-  waiting.clear();
-}
-
-function ask(call, data = {}, transfer = []) {
-  return new Promise((resolve, reject) => {
-    const id = ++number;
-    const timer = setTimeout(() => {
-      fail(new Error("перевірка не відповіла вчасно"));
-      restart();
-    }, CALL_MS);
-    waiting.set(id, { resolve, reject, timer });
-    worker.postMessage({ id, call, ...data }, transfer);
-  });
-}
-
 function base() {
   return { preset: config ? "" : preset.value, level: level.value, config };
 }
@@ -112,9 +63,13 @@ function chosen() {
 async function describe(named) {
   const key = `${named.config?.number ?? named.preset} ${named.level}`;
   if (!described.has(key)) {
-    const answer = await ask("about", named);
-    if (answer.error) throw new Error(answer.error);
+    const answer = ask("about", named).then((found) => {
+      if (found.error) throw new Error(found.error);
+      return found;
+    });
+    answer.catch(() => described.get(key) === answer && described.delete(key));
     described.set(key, answer);
+    if (described.size > KEPT_REQUIREMENTS) described.delete(described.keys().next().value);
   }
   return described.get(key);
 }
@@ -126,26 +81,28 @@ function clear() {
   result.hidden = true;
   byId("unjudged").textContent = "";
   about.replaceChildren();
-  say("");
+  if (!checking) say("");
 }
 
 async function show() {
   const named = base();
   clear();
-  if (up) say("Читаю вимоги…");
+  if (up && !checking) say("Читаю вимоги…");
   try {
     const answer = await describe(named);
     if (!same(named)) return;
-    if (up) say("");
+    if (up && !checking) say("");
     byId("unjudged").textContent = view.unjudged(answer);
     about.replaceChildren(...view.preset(answer, named.config || role() !== "teacher" ? null : editing(answer.config_base)));
   } catch (error) {
     if (same(named)) unread(error);
+    return false;
   }
 }
 
 function unread(error) {
-  say(`Не вдалося прочитати вимоги: ${error.message}`, "danger");
+  const refused = view.rejected(error);
+  say(refused ? `Конфігурацію не прийнято: ${refused}` : `Не вдалося прочитати вимоги: ${view.explain(error)}`, "danger");
 }
 
 function refresh() {
@@ -172,12 +129,13 @@ async function amend(start, next) {
   const id = `teacher-${named}`;
   const text = JSON.stringify(editor.configOf(start, id, next, new Date().toLocaleDateString("sv")), null, 2);
   const made = { number: `edit ${++drafts}`, name: `${id}.json`, bytes: new TextEncoder().encode(text), text, start };
-  const ready = go.disabled;
-  go.disabled = true;
+  pending += 1;
+  arm();
   try {
     await describe({ preset: "", level: level.value, config: made });
   } finally {
-    go.disabled = ready;
+    pending -= 1;
+    arm();
   }
   if (edits !== was || preset.value !== named || config) throw new Error("Вибір змінився: повторіть.");
   keep(next, made);
@@ -194,6 +152,17 @@ function editing(start) {
 }
 
 async function relevel() {
+  pending += 1;
+  arm();
+  try {
+    await relevelled();
+  } finally {
+    pending -= 1;
+    arm();
+  }
+}
+
+async function relevelled() {
   await show();
   if (!edits.size) return;
   try {
@@ -202,7 +171,7 @@ async function relevel() {
     await amend(answer.config_base, new Map([...edits].map(([path, edit]) => [path, { ...edit, v: found(path, edit.v) }])));
   } catch (error) {
     keep(new Map(), null);
-    say(`Власні зміни скинуто: ${error.message}`, "danger");
+    say(`Власні зміни скинуто: ${view.explain(error)}`, "danger");
   }
 }
 
@@ -212,7 +181,7 @@ async function undo(path) {
   try {
     await amend(edited.start, next);
   } catch (error) {
-    say(`Не вдалося скасувати: ${error.message}`, "danger");
+    say(`Не вдалося скасувати: ${view.explain(error)}`, "danger");
   }
 }
 
@@ -235,21 +204,21 @@ async function levels() {
   unload.hidden = !config;
   if (config) byId("preset-note").textContent = "";
   render();
+  usable = !config;
+  arm();
+  byId("preset-full").textContent = config ? "" : preset.value && preset.selectedOptions[0].text;
   if (!config && !preset.value) {
-    go.disabled = true;
     byId("preset-note").textContent = "";
     offerLevels([]);
     return clear();
   }
   if (!config) {
-    go.disabled = !up;
     const entry = presets.find((offered) => offered.id === preset.value);
     byId("preset-note").textContent = view.draftNote(entry);
     offerLevels(entry?.levels ?? []);
     return show();
   }
   const loaded = config;
-  go.disabled = true;
   offerLevels([]);
   clear();
   say("Читаю конфігурацію…");
@@ -261,8 +230,10 @@ async function levels() {
     if (config === loaded) unread(error);
     return;
   }
-  await show();
-  if (config === loaded) go.disabled = !up;
+  const read = await show();
+  if (config !== loaded || read === false) return;
+  usable = true;
+  arm();
 }
 
 async function load() {
@@ -270,12 +241,24 @@ async function load() {
   const number = ++loads;
   keep(new Map(), null);
   config = null;
+  if (chosenFile) {
+    usable = false;
+    arm();
+  }
   if (chosenFile && chosenFile.size > MAX_CONFIG_BYTES) {
     own.value = "";
     await levels();
     return say("Файл конфігурації завеликий: понад 1 МБ.", "danger");
   }
-  const bytes = chosenFile ? await chosenFile.arrayBuffer() : null;
+  let bytes = null;
+  try {
+    bytes = chosenFile ? await chosenFile.arrayBuffer() : null;
+  } catch (error) {
+    if (number !== loads) return;
+    own.value = "";
+    await levels();
+    return say(`Конфігурацію не прочитано: ${view.explain(error)}`, "danger");
+  }
   if (number !== loads) return;
   config = chosenFile ? { number, name: chosenFile.name, bytes } : null;
   return levels();
@@ -307,6 +290,9 @@ another.addEventListener("click", () => {
   file.focus();
 });
 level.addEventListener("change", relevel);
+file.addEventListener("change", () => {
+  if (usable && state.classList.contains("alert-danger")) say("");
+});
 byId("drop").addEventListener("click", () => keep(new Map(), null));
 byId("wish").addEventListener("input", refresh);
 own.addEventListener("change", load);
@@ -325,10 +311,10 @@ form.addEventListener("submit", async (event) => {
     return say("Файл завеликий: понад 50 МБ.", "danger");
   }
   const named = chosen();
-  const locked = [go, preset, level, own, unload, wanted, ...roles].map((control) => [control, control.disabled]);
-  const frozen = [byId("about"), byId("edits")];
-  for (const [control] of locked) control.disabled = true;
-  for (const section of frozen) section.inert = true;
+  const unlock = steps.lock([preset, level, own, unload, wanted, file, ...roles], [byId("about"), byId("edits")]);
+  checking = true;
+  arm();
+  another.hidden = true;
   say("Перевіряю…");
   const started = performance.now();
   try {
@@ -337,27 +323,38 @@ form.addEventListener("submit", async (event) => {
     const done = await ask("check", { bytes, name: work.name, copy: wanted.checked, ...named }, [bytes]);
     if (done.answer.error) {
       file.value = "";
-      say(`Не вдалося перевірити: ${done.answer.error}`, "danger");
+      say(`Не вдалося перевірити: ${view.explain(new Error(done.answer.error))}`, "danger");
     } else {
-      report(done, rules);
+      report(done, rules, work.name);
       say("");
+      byId("summary").focus();
     }
     console.log(`docfmt: check ${Math.round(performance.now() - started)} ms, ${done.answer.findings?.length ?? 0} findings`);
   } catch (error) {
     file.value = "";
-    say(`Не вдалося перевірити: ${error.message}`, "danger");
+    if (up) say(`Не вдалося перевірити: ${view.explain(error)}`, "danger");
   } finally {
-    another.hidden = false;
-    for (const [control, was] of locked) control.disabled = was;
-    for (const section of frozen) section.inert = false;
+    if (up) {
+      another.hidden = false;
+      unlock();
+    }
+    checking = false;
+    arm();
   }
 });
 
-restart();
+start(() => up, () => {
+  up = false;
+  own.disabled = true;
+  arm();
+  say("Перевірка зупинилася. Оновіть сторінку.", "danger");
+});
 const opened = performance.now();
-loadTimer = setTimeout(() => loadFailed(""), LOAD_LIMIT_MS);
+loadTimer = setTimeout(() => steps.loadFailed(""), LOAD_LIMIT_MS);
 try {
-  const site = await (await fetch("site.json", { signal: AbortSignal.timeout(FETCH_MS) })).json();
+  const reply = await fetch("site.json", { signal: AbortSignal.timeout(FETCH_MS) });
+  if (!reply.ok) throw new Error(`site.json: ${reply.status}`);
+  const site = await reply.json();
   issues = site.issues ?? "";
   if (site.version && site.published) byId("release").textContent = `Версія ${site.version}, остання публікація ${site.published}`;
   presets = site.offer;
@@ -368,12 +365,13 @@ try {
   const offered = first.capability.presets;
   if (!offered?.length || presets.some((entry) => !offered.includes(entry.id))) throw new Error("ця версія перевірки не називає типів робіт сторінки");
   up = true;
-  loadReady();
+  clearTimeout(loadTimer);
+  steps.loadReady();
   own.disabled = false;
-  go.disabled = !typed();
+  arm();
   say("");
   console.log(`docfmt: ready ${Math.round(performance.now() - opened)} ms, ${presets.length} presets`);
 } catch (error) {
   clearTimeout(loadTimer);
-  loadFailed(error.message);
+  steps.loadFailed(view.explain(error, ""));
 }

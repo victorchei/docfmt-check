@@ -1,5 +1,3 @@
-import { loadPyodide } from "./pyodide/pyodide.mjs";
-
 const FETCH_MS = 120000;
 
 async function read(path) {
@@ -10,6 +8,7 @@ async function read(path) {
 
 async function start() {
   const site = JSON.parse(new TextDecoder().decode(await read("site.json")));
+  const { loadPyodide } = await import("./pyodide/pyodide.mjs");
   const py = await loadPyodide({ indexURL: "./pyodide/" });
   await py.loadPackage(["lxml", "pillow"]);
   py.unpackArchive(await read(site.wheel), "wheel", { extractDir: "/wheel" });

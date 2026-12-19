@@ -24,6 +24,7 @@
         <h2 class="h5" tabindex="-1" data-heading>Крок 2 з 3: яка робота</h2>
         <label for="preset" class="form-label">Тип роботи</label>
         <select id="preset" class="form-select" required aria-describedby="preset-note"></select>
+        <small id="preset-full" class="form-text text-body-secondary d-block d-sm-none"></small>
         <small id="preset-note" class="form-text text-body-secondary"></small>
         <div id="level-box" class="mt-2" hidden>
           <label for="level" class="form-label">Рівень</label>
@@ -32,6 +33,7 @@
       </section>
       <section data-step="3" hidden>
         <h2 class="h5" tabindex="-1" data-heading>Крок 3 з 3: завантаження роботи</h2>
+        <p class="small">Ви отримаєте перелік зауважень і копію Word з коментарями біля місць. Після завантаження сторінки перевірка триває до пів хвилини. Потрібен файл .docx. Для роботи з Google Docs окремого режиму тут немає: після експорту в .docx частина зауважень може бути хибною.</p>
         <div class="row g-3">
           <div class="col-12" data-for="teacher" hidden>
             <label for="config" class="form-label">Власні вимоги викладача (.json або .toml, необов'язково)</label>
@@ -44,7 +46,6 @@
             <label for="file" class="form-label">Документ Word (.docx)</label>
             <input id="file" type="file" accept=".docx" class="form-control" required>
             <div id="loading" class="small text-body-secondary mt-1" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Завантажую перевірку…</div>
-            <div id="loading-error" class="alert alert-danger mt-2 mb-0" role="alert" hidden></div>
           </div>
           <div class="col-12">
             <div class="form-check"><input class="form-check-input" id="wanted" type="checkbox" checked><label class="form-check-label" for="wanted">Додати копію Word з коментарями</label></div>
@@ -55,6 +56,7 @@
         </div>
       </section>
     </form>
+    <div id="loading-error" class="alert alert-danger" role="alert" hidden></div>
     <section id="edits" class="card card-body mb-3" hidden>
       <h2 class="h5">Власні зміни вимог</h2>
       <p class="small mb-2">Перевірка йде за зміненими вимогами. Вимоги типу роботи не змінюються: збережіть конфігурацію у файл і завантажте її наступного разу.</p>
@@ -76,22 +78,27 @@
     <div data-from="3" hidden>
       <p id="unjudged" class="small mb-3"></p>
     </div>
+    <p id="done" class="visually-hidden" role="status"></p>
     <section id="result" class="mb-3" hidden>
-      <h2 class="h5" id="summary"></h2>
+      <h2 class="h5" id="summary" tabindex="-1"></h2>
+      <p id="work-name" class="small text-body-secondary text-break mb-1"></p>
       <p id="round" class="mb-2"></p>
       <div class="d-grid gap-2 d-sm-flex flex-sm-wrap mb-2">
-        <a id="bundle" class="btn btn-primary" hidden>Завантажити все разом (.zip)</a>
-        <a id="copy" class="btn btn-success" hidden>Завантажити Word з коментарями</a>
-        <a id="page" class="btn btn-outline-secondary" hidden>Завантажити звіт HTML</a>
+        <a id="copy" class="btn btn-primary" hidden>Завантажити Word з коментарями</a>
         <a id="view" class="btn btn-outline-secondary" target="_blank" rel="noopener" hidden>Відкрити звіт HTML у новій вкладці</a>
+        <a id="page" class="btn btn-outline-secondary" hidden>Завантажити звіт HTML</a>
         <a id="json" class="btn btn-outline-secondary" hidden>Завантажити знахідки (JSON)</a>
+        <a id="bundle" class="btn btn-outline-secondary" hidden>Завантажити все разом (.zip)</a>
       </div>
       <p id="again" class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
+      <p id="clean" class="mb-2" hidden>Далі: пункти з розділів «Не перевірено» і «Що перевіряє цей тип роботи» перегляньте самі, тоді подавайте роботу.</p>
+      <p id="unknown-page" class="small text-body-secondary" hidden>«Сторінка невідома»: у файлі немає позначок сторінок Word. Місце шукайте за цитатою або в копії з коментарями.</p>
       <div id="fold-all" class="mb-2" hidden>
         <button type="button" id="collapse" class="btn btn-sm btn-outline-secondary">Згорнути все</button>
         <button type="button" id="expand" class="btn btn-sm btn-outline-secondary">Розгорнути все</button>
       </div>
       <div id="findings"></div>
+      <a id="up" class="btn btn-outline-secondary" href="#summary" hidden>До підсумку</a>
     </section>
     <details class="mb-3" data-from="3" hidden>
       <summary class="h5">Що перевіряє цей тип роботи</summary>
@@ -104,7 +111,7 @@
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-fix" data-refused="fix" disabled><label class="form-check-label" for="no-fix">Автоматичне виправлення</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
     </details>
-    <p class="small text-body-secondary mt-3 mb-0">До відгуків і повідомлень про помилки можна прикріпити роботу, щоб було видно, що і де не так; вкажіть також правило і що саме сказано неправильно.</p>
+    <p class="small text-body-secondary mt-3 mb-0">Про помилку перевірки повідомте свого викладача: можна прикріпити роботу, щоб було видно, що і де не так; назвіть правило і що саме сказано неправильно.</p>
     <p class="small text-body-secondary mb-0">© 2026 Віктор Желізко. Особиста авторська робота: будь-яке використання без письмового дозволу заборонено, крім перевірки на цій сторінці своїх або поданих вам на розгляд документів. <a href="LICENSE.txt">Ліцензія</a></p>
   </main>
   <script type="module" src="app.js"></script>

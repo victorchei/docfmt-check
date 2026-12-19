@@ -53,7 +53,7 @@ function rules(about) {
   return Object.entries(STATES).map(([state, title]) => {
     const found = about.rules.filter((rule) => rule.state === state);
     if (!found.length) return null;
-    const items = found.map((rule) => element("li", "", rule.title, " ", element("small", "text-body-secondary", rule.id)));
+    const items = found.map((rule) => element("li", "", rule.title, " ", element("small", "text-body-secondary expert", rule.id)));
     return fold(`${title} (${found.length})`, [element("ul", "mb-0", ...items)]);
   });
 }
@@ -61,11 +61,30 @@ function rules(about) {
 function values(about, extra) {
   const groups = grouped(about.values, (value) => value.path.split(".")[0]).map(([section, found]) => fold(`${section} (${found.length})`, found.map((value) =>
     element("div", "border-top py-1",
-      element("code", "d-block", value.path),
+      element("code", "d-block expert", value.path),
       element("div", "text-break", allowed(value)),
       element("small", "text-body-secondary d-block", value.source_title || value.source || ""),
       extra?.(value) ?? null))));
   return fold(`Значення вимог (${about.values.length})`, groups);
+}
+
+const REASONS = [
+  [/IngestError|BadZipFile|XMLSyntaxError|not a DOCX/i,
+    "це не документ Word (.docx) або файл пошкоджений. Відкрийте роботу у Word, збережіть як .docx і виберіть її ще раз."],
+  [/NotReadableError|NotFoundError/, "файл змінився або став недоступним після вибору. Виберіть його ще раз."],
+];
+const UKRAINIAN = /^[«\s]*[А-ЯІЇЄҐа-яіїєґ]/;
+const UNKNOWN = "щось пішло не так. Оновіть сторінку й спробуйте ще раз.";
+
+export const rejected = (error) =>
+  /^config: (.*)/.exec(error.message)?.[1].replace(/\s*\[file=.*\]$/, "").replace(/\/(?:[^\s/]+\/)+/g, "");
+
+export function explain(error, fallback = UNKNOWN) {
+  const known = REASONS.find(([sign]) => sign.test(`${error.name} ${error.message}`));
+  if (known) return known[1];
+  if (UKRAINIAN.test(error.message)) return error.message;
+  console.error(error);
+  return rejected(error) ?? fallback;
 }
 
 export function unjudged(about) {
@@ -99,22 +118,25 @@ export function closed(capability) {
   }
 }
 
+const unended = (value) => (value || "—").replace(/\.$/, "");
+const asked = (value, title) => (value === "так" || value === "ні" ? `${title}: ${value}` : unended(value));
+
 function group([id, found], about, line) {
   const rule = about.rules.find((entry) => entry.id === id);
   const [label, color] = SEVERITY[found[0].severity] ?? [found[0].severity, "text-bg-secondary"];
   const items = found.map((finding) => element("li", "list-group-item",
-    element("div", "fw-semibold text-break", finding.place ? `${finding.place}: ${finding.where}` : finding.where),
-    element("div", "text-break", `Вимога: ${finding.expected || "—"}. У роботі: ${finding.actual || "—"}.`)));
+    element("div", "fw-semibold text-break", finding.place ? `${finding.place}: ${finding.quote ?? finding.where}` : finding.where),
+    element("div", "text-break", `Вимога: ${asked(finding.expected, rule?.title ?? id)}. У роботі: ${unended(finding.actual)}.`)));
   const title = [element("span", `badge ${color} me-2`, label), `${rule?.title ?? id} (${found.length})`,
     line ? element("small", "text-body-secondary ms-2 place", line) : null].filter(Boolean);
-  const body = [rule?.hint ? element("p", "my-2", `Як виправити: ${rule.hint}`) : null,
-    element("ul", "list-group list-group-flush", ...items), element("small", "text-body-secondary", id)];
+  const body = [rule?.hint ? element("p", "my-2", `Як виправити: ${rule.hint.replace("«Очікувалось»", "«Вимога»")}`) : null,
+    element("ul", "list-group list-group-flush", ...items), element("small", "text-body-secondary expert", id)];
   return fold(title, body.filter(Boolean), found.length <= OPEN_UP_TO);
 }
 
 function kind(type, answer, about) {
   const rules = type.rules.map((entry) => group([entry.rule,
-    entry.indices.map((index) => ({ ...answer.findings[index], place: answer.places?.[index]?.label }))], about, answer.rule_places?.[entry.rule]));
+    entry.indices.map((index) => ({ ...answer.findings[index], place: answer.places?.[index]?.label, quote: answer.places?.[index]?.quote }))], about, answer.rule_places?.[entry.rule]));
   const made = fold(type.heading, rules, type.errors > 0, "card card-body p-2 mb-3 type");
   made.dataset.type = type.id;
   return made;
@@ -124,8 +146,9 @@ export function findings(answer, about) {
   const groups = answer.groups.map((type) => kind(type, answer, about));
   const skipped = answer.findings.filter((finding) => finding.status === "not_checked");
   const unchecked = skipped.map((finding) => element("li", "",
-    `${about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule}: ${finding.reason}`));
-  if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [element("ul", "mb-0", ...unchecked)]));
+    about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule, element("span", "expert", `: ${finding.reason}`)));
+  const why = element("p", "my-2", "Ці пункти перевірка не оцінила: перегляньте їх самі за вимогами або запитайте викладача.");
+  if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [why, element("ul", "mb-0", ...unchecked)]));
   const round = answer.own_comments && "comments_closed" in answer
     ? `Порівняно з попередньою перевіркою: виправлено ${answer.comments_closed}, лишилось ${answer.comments_kept}, нових ${answer.comments_new}.`
     : "";

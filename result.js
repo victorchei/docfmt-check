@@ -7,6 +7,8 @@ const OFFERS = [
   ["bundle", "all.zip", "application/zip"],
 ];
 
+const OPEN_TYPES_UP_TO = 12;
+
 const byId = (id) => document.getElementById(id);
 
 export function offer(link, bytes, type, name) {
@@ -26,16 +28,34 @@ export function bind() {
   byId("expand").addEventListener("click", () => setFolds(true));
 }
 
-export function report({ answer, files }, rules) {
+function announce(said) {
+  const region = byId("done");
+  region.textContent = "";
+  requestAnimationFrame(() => {
+    region.textContent = said;
+    byId("result").scrollIntoView({ block: "start" });
+  });
+}
+
+export function report({ answer, files }, rules, name) {
   const { total, round, groups } = view.findings(answer, rules);
   byId("summary").textContent = total;
+  byId("work-name").textContent = `Файл: ${name}`;
   byId("round").textContent = round;
   byId("findings").replaceChildren(...groups);
+  const failed = answer.findings.filter((finding) => finding.status === "fail").length;
+  if (failed > OPEN_TYPES_UP_TO) setFolds(false);
+  byId("up").hidden = failed <= OPEN_TYPES_UP_TO;
+  byId("clean").hidden = failed > 0;
+  byId("unknown-page").hidden = !answer.places?.some((place) => place.kind === "unknown");
   byId("fold-all").hidden = !answer.groups.length;
   for (const [link, made, type] of OFFERS) offer(byId(link), files[made], type, answer.downloads?.[made]);
   const shown = byId("view");
   shown.hidden = !files["report.html"];
   shown.href = shown.hidden ? "" : byId("page").href;
-  byId("again").hidden = !files["comments.docx"];
+  byId("again").hidden = !files["comments.docx"] || !failed;
+  shown.classList.toggle("btn-primary", !files["comments.docx"]);
+  shown.classList.toggle("btn-outline-secondary", Boolean(files["comments.docx"]));
   byId("result").hidden = false;
+  announce(`Перевірку файлу ${name} завершено. ${total}`);
 }
