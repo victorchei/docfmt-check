@@ -11,8 +11,8 @@ const LOAD_LIMIT_MS = 80000;
 const KEPT_REQUIREMENTS = 8;
 
 const byId = (id) => document.getElementById(id);
-const [form, preset, level, file, go, state, result, about, own, unload, wanted] =
-  ["form", "preset", "level", "file", "go", "state", "result", "about", "config", "unload", "wanted"].map(byId);
+const [form, preset, level, file, go, state, result, about, own, unload] =
+  ["form", "preset", "level", "file", "go", "state", "result", "about", "config", "unload"].map(byId);
 const described = new Map();
 let presets = [];
 let config = null;
@@ -32,6 +32,12 @@ const ownType = new Option("За конфігурацією викладача",
 const roles = [...document.querySelectorAll("input[name=role]")];
 const another = byId("another");
 let loadTimer;
+const labelled = () => (byId("file-name").textContent = file.files[0]?.name ?? "");
+const unpick = () => {
+  file.value = "";
+  labelled();
+  document.querySelector("main").classList.remove("wide");
+};
 const role = () => document.querySelector("input[name=role]:checked")?.value ?? "";
 const typed = () => Boolean(preset.value || config);
 
@@ -268,14 +274,14 @@ bind();
 preset.addEventListener("change", () => {
   keep(new Map(), null);
   another.hidden = true;
-  file.value = "";
+  unpick();
   levels();
 });
 for (const choice of roles) {
   choice.addEventListener("change", () => {
     keep(new Map(), null);
     another.hidden = true;
-    file.value = "";
+    unpick();
     own.value = "";
     picked = "";
     preset.value = "";
@@ -284,13 +290,14 @@ for (const choice of roles) {
 }
 another.addEventListener("click", () => {
   another.hidden = true;
-  file.value = "";
+  unpick();
   result.hidden = true;
   say("");
   file.focus();
 });
 level.addEventListener("change", relevel);
 file.addEventListener("change", () => {
+  labelled();
   if (usable && state.classList.contains("alert-danger")) say("");
 });
 byId("drop").addEventListener("click", () => keep(new Map(), null));
@@ -307,11 +314,11 @@ form.addEventListener("submit", async (event) => {
   if (!work || go.disabled) return;
   result.hidden = true;
   if (work.size > MAX_BYTES) {
-    file.value = "";
+    unpick();
     return say("Файл завеликий: понад 50 МБ.", "danger");
   }
   const named = chosen();
-  const unlock = steps.lock([preset, level, own, unload, wanted, file, ...roles], [byId("about"), byId("edits")]);
+  const unlock = steps.lock([preset, level, own, unload, file, ...roles], [byId("about"), byId("edits")]);
   checking = true;
   arm();
   another.hidden = true;
@@ -320,9 +327,9 @@ form.addEventListener("submit", async (event) => {
   try {
     const rules = await describe(named);
     const bytes = await work.arrayBuffer();
-    const done = await ask("check", { bytes, name: work.name, copy: wanted.checked, ...named }, [bytes]);
+    const done = await ask("check", { bytes, name: work.name, copy: true, ...named }, [bytes]);
     if (done.answer.error) {
-      file.value = "";
+      unpick();
       say(`Не вдалося перевірити: ${view.explain(new Error(done.answer.error))}`, "danger");
     } else {
       report(done, rules, work.name);
@@ -331,7 +338,7 @@ form.addEventListener("submit", async (event) => {
     }
     console.log(`docfmt: check ${Math.round(performance.now() - started)} ms, ${done.answer.findings?.length ?? 0} findings`);
   } catch (error) {
-    file.value = "";
+    unpick();
     if (up) say(`Не вдалося перевірити: ${view.explain(error)}`, "danger");
   } finally {
     if (up) {

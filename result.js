@@ -37,13 +37,34 @@ function announce(said) {
   });
 }
 
+const TILES = [["errors", "Помилки", "ERROR"], ["warnings", "Попередження", "WARN"], ["advice", "Поради", "INFO"]];
+
+function tiles(answer, failed) {
+  const counted = TILES.map(([id, label, severity]) => [id, label, failed.filter((finding) => finding.severity === severity).length]);
+  if (answer.problem_count) counted.push(["problems", "Різні проблеми", answer.problem_count], ["places", "Місця", answer.place_count]);
+  byId("tiles").replaceChildren(...counted.filter(([id, , count]) => count || id === "errors" || id === "warnings").map(([id, label, count]) => {
+    const tile = view.element("div", `tile tile-${id}`, view.element("strong", "", String(count)), view.element("span", "", label));
+    tile.dataset.tile = id;
+    return tile;
+  }));
+  byId("tiles").hidden = !failed.length;
+}
+
 export function report({ answer, files }, rules, name) {
   const { total, round, groups } = view.findings(answer, rules);
   byId("summary").textContent = total;
   byId("work-name").textContent = `Файл: ${name}`;
   byId("round").textContent = round;
   byId("findings").replaceChildren(...groups);
-  const failed = answer.findings.filter((finding) => finding.status === "fail").length;
+  const found = answer.findings.filter((finding) => finding.status === "fail");
+  const failed = found.length;
+  tiles(answer, found);
+  document.querySelector("main").classList.add("wide");
+  byId("formats").open = false;
+  const skipped = answer.findings.filter((finding) => finding.status === "not_checked").length;
+  byId("clean").textContent = skipped
+    ? `Далі: пунктів, яких перевірка не оцінила, — ${skipped}. Перегляньте їх у розділі «Не перевірено», тоді подавайте роботу.`
+    : "Далі: перегляньте розділ «Що перевіряє цей тип роботи», тоді подавайте роботу.";
   if (failed > OPEN_TYPES_UP_TO) setFolds(false);
   byId("up").hidden = failed <= OPEN_TYPES_UP_TO;
   byId("clean").hidden = failed > 0;
@@ -54,8 +75,11 @@ export function report({ answer, files }, rules, name) {
   shown.hidden = !files["report.html"];
   shown.href = shown.hidden ? "" : byId("page").href;
   byId("again").hidden = !files["comments.docx"] || !failed;
-  shown.classList.toggle("btn-primary", !files["comments.docx"]);
-  shown.classList.toggle("btn-outline-secondary", Boolean(files["comments.docx"]));
+  const lead = Boolean(files["comments.docx"]) && failed > 0;
+  for (const [node, primary] of [[byId("copy"), lead], [shown, !lead]]) {
+    node.classList.toggle("btn-primary", primary);
+    node.classList.toggle("btn-outline-secondary", !primary);
+  }
   byId("result").hidden = false;
   announce(`Перевірку файлу ${name} завершено. ${total}`);
 }

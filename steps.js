@@ -48,3 +48,17 @@ export function forRole(role) {
   for (const part of document.querySelectorAll("[data-for]")) part.hidden = part.dataset.for !== role;
   document.body.dataset.role = role;
 }
+
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const themed = () => (document.documentElement.dataset.bsTheme = dark.matches ? "dark" : "light");
+dark.addEventListener("change", themed);
+themed();
+
+for (const type of ["dragover", "drop"]) {
+  addEventListener(type, (event) => {
+    const taken = event.target.type === "file" && !event.target.disabled;
+    if (taken || !event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "none";
+  });
+}

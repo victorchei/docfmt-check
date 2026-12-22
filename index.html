@@ -11,9 +11,13 @@
 </head>
 <body class="bg-body-tertiary">
   <main class="container py-4">
-    <h1 class="h3">Перевірка оформлення роботи</h1>
-    <p class="small text-body-secondary mb-1" id="release" role="status"></p>
-    <p class="text-body-secondary">Файл перевіряється у вашому браузері й нікуди не надсилається.</p>
+    <header class="hero">
+      <h1>Перевірка оформлення роботи</h1>
+      <p class="lead-line">Знайдіть помилки оформлення до того, як здавати.</p>
+      <p class="privacy">Файл перевіряється у вашому браузері й нікуди не надсилається.</p>
+    </header>
+    <div class="layout">
+    <div class="col-side">
     <form id="form" class="card card-body mb-3">
       <section data-step="1" class="mb-3">
         <h2 class="h5" tabindex="-1" data-heading>Крок 1 з 3: хто ви</h2>
@@ -44,19 +48,28 @@
           </div>
           <div class="col-12">
             <label for="file" class="form-label">Документ Word (.docx)</label>
-            <input id="file" type="file" accept=".docx" class="form-control" required>
+            <div class="dropzone">
+              <span class="dropzone-title" aria-hidden="true">Перетягніть файл сюди або натисніть, щоб вибрати</span>
+              <span id="file-name" class="dropzone-name"></span>
+              <input id="file" type="file" accept=".docx" required>
+            </div>
             <div id="loading" class="small text-body-secondary mt-1" role="status"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Завантажую перевірку…</div>
           </div>
-          <div class="col-12">
-            <div class="form-check"><input class="form-check-input" id="wanted" type="checkbox" checked><label class="form-check-label" for="wanted">Додати копію Word з коментарями</label></div>
-          </div>
-          <div class="col-12 d-grid d-sm-block">
-            <button id="go" type="submit" class="btn btn-primary" disabled aria-describedby="loading">Перевірити</button>
+          <div class="col-12 d-grid">
+            <button id="go" type="submit" class="btn btn-primary btn-lg" disabled aria-describedby="loading">Перевірити</button>
           </div>
         </div>
       </section>
     </form>
     <div id="loading-error" class="alert alert-danger" role="alert" hidden></div>
+    <div id="state" class="alert alert-secondary" role="status" hidden></div>
+    <button id="another" type="button" class="btn btn-outline-primary mb-3" hidden>Перевірити іншу роботу</button>
+    <p class="small mb-1">Це самоперевірка, а не оцінювання: рішення щодо роботи ухвалює викладач.</p>
+    <div data-from="3" hidden>
+      <p id="unjudged" class="small mb-3"></p>
+    </div>
+    </div>
+    <div class="col-main">
     <section id="edits" class="card card-body mb-3" hidden>
       <h2 class="h5">Власні зміни вимог</h2>
       <p class="small mb-2">Перевірка йде за зміненими вимогами. Вимоги типу роботи не змінюються: збережіть конфігурацію у файл і завантажте її наступного разу.</p>
@@ -72,26 +85,26 @@
         <button id="drop" type="button" class="btn btn-outline-secondary">Скинути всі зміни</button>
       </div>
     </section>
-    <div id="state" class="alert alert-secondary" role="status" hidden></div>
-    <button id="another" type="button" class="btn btn-outline-primary mb-3" hidden>Перевірити іншу роботу</button>
-    <p class="small mb-1">Це самоперевірка, а не оцінювання: рішення щодо роботи ухвалює викладач.</p>
-    <div data-from="3" hidden>
-      <p id="unjudged" class="small mb-3"></p>
-    </div>
     <p id="done" class="visually-hidden" role="status"></p>
     <section id="result" class="mb-3" hidden>
       <h2 class="h5" id="summary" tabindex="-1"></h2>
       <p id="work-name" class="small text-body-secondary text-break mb-1"></p>
       <p id="round" class="mb-2"></p>
+      <div id="tiles" class="tiles" hidden></div>
       <div class="d-grid gap-2 d-sm-flex flex-sm-wrap mb-2">
         <a id="copy" class="btn btn-primary" hidden>Завантажити Word з коментарями</a>
         <a id="view" class="btn btn-outline-secondary" target="_blank" rel="noopener" hidden>Відкрити звіт HTML у новій вкладці</a>
+      </div>
+      <details id="formats" class="mb-2">
+        <summary>Інші формати</summary>
+        <div class="d-grid gap-2 d-sm-flex flex-sm-wrap">
         <a id="page" class="btn btn-outline-secondary" hidden>Завантажити звіт HTML</a>
         <a id="json" class="btn btn-outline-secondary" hidden>Завантажити знахідки (JSON)</a>
         <a id="bundle" class="btn btn-outline-secondary" hidden>Завантажити все разом (.zip)</a>
-      </div>
+        </div>
+      </details>
       <p id="again" class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
-      <p id="clean" class="mb-2" hidden>Далі: пункти з розділів «Не перевірено» і «Що перевіряє цей тип роботи» перегляньте самі, тоді подавайте роботу.</p>
+      <p id="clean" class="mb-2" hidden></p>
       <p id="unknown-page" class="small text-body-secondary" hidden>«Сторінка невідома»: у файлі немає позначок сторінок Word. Місце шукайте за цитатою або в копії з коментарями.</p>
       <div id="fold-all" class="mb-2" hidden>
         <button type="button" id="collapse" class="btn btn-sm btn-outline-secondary">Згорнути все</button>
@@ -104,15 +117,20 @@
       <summary class="h5">Що перевіряє цей тип роботи</summary>
       <div id="about"></div>
     </details>
-    <details data-from="3" hidden>
+    <details class="teacher-only mb-3" data-from="3" hidden>
       <summary class="h5">Чого немає в браузерній версії</summary>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-pdf" data-refused="check --pdf" disabled><label class="form-check-label" for="no-pdf">Перевірка за PDF роботи</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-sign" data-refused="verify-signature" disabled><label class="form-check-label" for="no-sign">Перевірка електронного підпису</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-fix" data-refused="fix" disabled><label class="form-check-label" for="no-fix">Автоматичне виправлення</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
     </details>
+    </div>
+    </div>
+    <footer class="site-foot">
     <p class="small text-body-secondary mt-3 mb-0">Про помилку перевірки повідомте свого викладача: можна прикріпити роботу, щоб було видно, що і де не так; назвіть правило і що саме сказано неправильно.</p>
     <p class="small text-body-secondary mb-0">© 2026 Віктор Желізко. Особиста авторська робота: будь-яке використання без письмового дозволу заборонено, крім перевірки на цій сторінці своїх або поданих вам на розгляд документів. <a href="LICENSE.txt">Ліцензія</a></p>
+    <p class="small text-body-secondary mb-0" id="release" role="status"></p>
+    </footer>
   </main>
   <script type="module" src="app.js"></script>
 </body>
