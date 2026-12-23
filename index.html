@@ -30,6 +30,10 @@
         <select id="preset" class="form-select" required aria-describedby="preset-note"></select>
         <small id="preset-full" class="form-text text-body-secondary d-block d-sm-none"></small>
         <small id="preset-note" class="form-text text-body-secondary"></small>
+        <div data-for="teacher" hidden>
+          <button id="share" type="button" class="btn btn-sm btn-outline-secondary mt-2" hidden>Скопіювати посилання для студентів</button>
+          <small id="share-note" class="d-block form-text text-body-secondary text-break" role="status"></small>
+        </div>
         <div id="level-box" class="mt-2" hidden>
           <label for="level" class="form-label">Рівень</label>
           <select id="level" class="form-select" disabled></select>
@@ -111,6 +115,8 @@
         <button type="button" id="collapse" class="btn btn-sm btn-outline-secondary">Згорнути все</button>
         <button type="button" id="expand" class="btn btn-sm btn-outline-secondary">Розгорнути все</button>
       </div>
+      <div id="filter" class="btn-group flex-wrap mb-2" role="group" aria-label="Які зауваження показати" hidden></div>
+      <p id="progress" class="small fw-semibold mb-2" role="status" hidden></p>
       <div id="findings"></div>
       <a id="up" class="btn btn-outline-secondary" href="#summary" hidden>До підсумку</a>
     </section>

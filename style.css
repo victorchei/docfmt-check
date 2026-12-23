@@ -195,6 +195,10 @@ summary {
   margin-top: 0.875rem;
 }
 
+.mark {
+  min-height: 2.75rem;
+}
+
 code {
   overflow-wrap: anywhere;
 }

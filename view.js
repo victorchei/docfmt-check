@@ -1,3 +1,5 @@
+import { actions, element, mark } from "./work.js";
+
 const LEVELS = { bachelor: "бакалавр", master: "магістр", junior: "молодший бакалавр" };
 const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
 const STATES = {
@@ -34,12 +36,7 @@ function grouped(items, key) {
   return [...found];
 }
 
-export function element(tag, classes, ...content) {
-  const made = document.createElement(tag);
-  if (classes) made.className = classes;
-  made.append(...content.filter((part) => part !== null && part !== ""));
-  return made;
-}
+export { element };
 
 function fold(title, body, open = false, classes = "card card-body p-2 mb-2") {
   const made = element("details", classes, element("summary", "fw-semibold", ...[title].flat()), ...body);
@@ -137,17 +134,20 @@ function group([id, found], about, line) {
   const [label, color] = SEVERITY[found[0].severity] ?? [found[0].severity, "text-bg-secondary"];
   const items = found.map((finding) => element("li", "list-group-item",
     element("div", "fw-semibold text-break", finding.place ? `${finding.place}: ${finding.quote ?? finding.where}` : finding.where),
-    element("div", "text-break", `Вимога: ${asked(finding.expected, rule?.title ?? id)}. У роботі: ${unended(finding.actual)}.`)));
+    element("div", "text-break", `Вимога: ${asked(finding.expected, rule?.title ?? id)}. У роботі: ${unended(finding.actual)}.`),
+    actions(id, rule, finding.shared)));
   const title = [element("span", `badge ${color} me-2`, label), `${rule?.title ?? id} (${found.length})`,
     line ? element("small", "text-body-secondary ms-2 place", line) : null].filter(Boolean);
   const body = [rule?.hint ? element("p", "my-2", `Як виправити: ${rule.hint.replace("«Очікувалось»", "«Вимога»")}`) : null,
     element("ul", "list-group list-group-flush", ...items), element("small", "text-body-secondary expert", id)];
-  return fold(title, body.filter(Boolean), found.length <= OPEN_UP_TO);
+  const made = fold(title, body.filter(Boolean), found.length <= OPEN_UP_TO);
+  made.dataset.severity = found[0].severity;
+  return made;
 }
 
 function kind(type, answer, about) {
   const rules = type.rules.map((entry) => group([entry.rule,
-    entry.indices.map((index) => ({ ...answer.findings[index], place: answer.places?.[index]?.label, quote: answer.places?.[index]?.quote }))], about, answer.rule_places?.[entry.rule]));
+    entry.indices.map((index) => ({ ...answer.findings[index], place: answer.places?.[index]?.label, quote: answer.places?.[index]?.quote, shared: answer.shared?.[index] }))], about, answer.rule_places?.[entry.rule]));
   const made = fold(type.heading, rules, type.errors > 0, "card card-body p-2 mb-3 type");
   made.dataset.type = type.id;
   return made;
@@ -157,9 +157,9 @@ export function findings(answer, about) {
   const groups = answer.groups.map((type) => kind(type, answer, about));
   const skipped = answer.findings.filter((finding) => finding.status === "not_checked");
   const unchecked = skipped.map((finding) => element("li", "",
-    about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule, element("span", "expert", `: ${finding.reason}`)));
+    mark(about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule), element("span", "expert", `: ${finding.reason}`)));
   const why = element("p", "my-2", "Ці пункти перевірка не оцінила: перегляньте їх самі за вимогами або запитайте викладача.");
-  if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [why, element("ul", "mb-0", ...unchecked)]));
+  if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [why, element("ul", "list-unstyled mb-0", ...unchecked)]));
   const round = answer.own_comments && "comments_closed" in answer
     ? `Порівняно з попередньою перевіркою: виправлено ${answer.comments_closed}, лишилось ${answer.comments_kept}, нових ${answer.comments_new}.`
     : "";

@@ -1,5 +1,6 @@
 import { ask, start } from "./calls.js";
 import * as editor from "./editor.js";
+import { follow, offerShare } from "./link.js";
 import { bind, offer, report } from "./result.js";
 import * as steps from "./steps.js";
 import * as view from "./view.js";
@@ -209,6 +210,7 @@ async function levels() {
   }
   preset.disabled = Boolean(config);
   unload.hidden = !config;
+  offerShare(!config && Boolean(preset.value));
   if (config) byId("preset-note").textContent = "";
   render();
   usable = !config;
@@ -368,6 +370,7 @@ try {
   presets = site.offer;
   preset.replaceChildren(new Option("Оберіть тип роботи", ""), ...view.presets(presets, presets.map((entry) => entry.id)));
   render();
+  if (follow(presets)) levels();
   const first = await ask("presets");
   view.closed(first.capability);
   const offered = first.capability.presets;

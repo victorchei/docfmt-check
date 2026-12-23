@@ -1,5 +1,6 @@
 """What the page asks of the entry point inside the browser; every answer is JSON."""
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -7,6 +8,8 @@ from docfmt_ztu import check, contract, describe, placed, profiles, read_config,
 
 COMMENTS, REPORT, RESULTS, BUNDLE = "comments.docx", "report.html", "results.json", "all.zip"
 SUFFIX = " (перевірено)"
+NUMBER = r"-?\d{1,4}(?:[.,]\d{1,2})?"
+MEASURE = re.compile(rf"так|ні|по центру|за шириною|за лівим краєм|за правим краєм|{NUMBER}(?: ?× ?{NUMBER})? ?(?:мм|см|пт|%)")
 NAMES = {COMMENTS: f"{SUFFIX}.docx", REPORT: " (звіт).html", RESULTS: " (знахідки).json", BUNDLE: " (результати).zip"}
 
 
@@ -32,6 +35,15 @@ def about(preset: str, level: str, config: str = "") -> str:
     return said(describe(config=loaded, level=level or None))
 
 
+def shareable(value: str) -> str:
+    """The value only when a fixed vocabulary of formatting terms spells all of it; a report carries no text of the work."""
+    return value if MEASURE.fullmatch(value) else ""
+
+
+def shared(findings: list[dict]) -> list[dict]:
+    return [{key: shareable(finding.get(key, "")) for key in ("expected", "actual")} for finding in findings]
+
+
 def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy: bool = True) -> str:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
@@ -45,7 +57,7 @@ def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy:
                    html=out / REPORT, **named)
     if "error" not in answer:
         answer["downloads"] = packed(out, answer, Path(docx).stem.replace(SUFFIX, ""))
-        answer |= summarize(answer["findings"]) | placed(Path(docx), answer["findings"])
+        answer |= summarize(answer["findings"]) | placed(Path(docx), answer["findings"]) | {"shared": shared(answer["findings"])}
     return said(answer)
 
 

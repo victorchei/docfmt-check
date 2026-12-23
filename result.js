@@ -1,4 +1,5 @@
 import * as view from "./view.js";
+import { track } from "./work.js";
 
 const OFFERS = [
   ["copy", "comments.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
@@ -56,6 +57,7 @@ export function report({ answer, files }, rules, name) {
   byId("work-name").textContent = `Файл: ${name}`;
   byId("round").textContent = round;
   byId("findings").replaceChildren(...groups);
+  track();
   const found = answer.findings.filter((finding) => finding.status === "fail");
   const failed = found.length;
   tiles(answer, found);
