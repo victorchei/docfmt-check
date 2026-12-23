@@ -33,7 +33,7 @@ function announce(said) {
   region.textContent = "";
   requestAnimationFrame(() => {
     region.textContent = said;
-    byId("result").scrollIntoView({ block: "start" });
+    byId("result").scrollIntoView({ block: "start", behavior: "instant" });
   });
 }
 

@@ -10,6 +10,17 @@ const OPEN_UP_TO = 5;
 
 export const levelName = (name) => LEVELS[name] ?? name;
 
+export function samples(box, entry, level) {
+  const links = (entry?.files ?? []).filter((file) => file.level === level).map((file) => {
+    const link = element("a", "btn btn-sm btn-outline-secondary", file.title);
+    link.href = file.path;
+    link.download = "";
+    return link;
+  });
+  box.replaceChildren(...(links.length ? [element("span", "w-100", "Файли Word для цього типу:"), ...links] : []));
+  box.hidden = !links.length;
+}
+
 export function presets(entries, order) {
   const offered = order.map((id) => entries.find((entry) => entry.id === id)).filter(Boolean);
   return offered.map((entry) => new Option(entry.title, entry.id));

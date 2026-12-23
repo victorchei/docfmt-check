@@ -86,6 +86,7 @@ const same = (named) => JSON.stringify([named.preset, named.level, named.config?
 function clear() {
   result.hidden = true;
   byId("unjudged").textContent = "";
+  view.samples(byId("samples"), config ? null : presets.find((offered) => offered.id === preset.value), level.value);
   about.replaceChildren();
   if (!checking) say("");
 }
@@ -334,7 +335,7 @@ form.addEventListener("submit", async (event) => {
     } else {
       report(done, rules, work.name);
       say("");
-      byId("summary").focus();
+      byId("summary").focus({ preventScroll: true });
     }
     console.log(`docfmt: check ${Math.round(performance.now() - started)} ms, ${done.answer.findings?.length ?? 0} findings`);
   } catch (error) {
