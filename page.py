@@ -4,10 +4,19 @@ import re
 import zipfile
 from pathlib import Path
 
-from docfmt_ztu import check, contract, describe, placed, profiles, read_config, summarize
+from docfmt_ztu import (
+    check,
+    contract,
+    describe,
+    placed,
+    profiles,
+    read_config,
+    summarize,
+)
 
 COMMENTS, REPORT, RESULTS, BUNDLE = "comments.docx", "report.html", "results.json", "all.zip"
 SUFFIX = " (перевірено)"
+PDF_HEAD = b"%PDF-"
 NUMBER = r"-?\d{1,4}(?:[.,]\d{1,2})?"
 MEASURE = re.compile(rf"так|ні|по центру|за шириною|за лівим краєм|за правим краєм|{NUMBER}(?: ?× ?{NUMBER})? ?(?:мм|см|пт|%)")
 NAMES = {COMMENTS: f"{SUFFIX}.docx", REPORT: " (звіт).html", RESULTS: " (знахідки).json", BUNDLE: " (результати).zip"}
@@ -44,6 +53,11 @@ def shared(findings: list[dict]) -> list[dict]:
     return [{key: shareable(finding.get(key, "")) for key in ("expected", "actual")} for finding in findings]
 
 
+def is_pdf(work: Path) -> bool:
+    with work.open("rb") as stream:
+        return stream.read(len(PDF_HEAD)) == PDF_HEAD
+
+
 def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy: bool = True) -> str:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
@@ -53,11 +67,13 @@ def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy:
         named = {"config": read_config(Path(config))} if config else {"profile": preset}
     except ValueError as error:
         return said({"exit_code": 1, "error": str(error), "findings": []})
-    answer = check(Path(docx), level=level or None, render=False, comments=out / COMMENTS if copy else None,
-                   html=out / REPORT, **named)
+    measured = is_pdf(Path(docx))
+    answer = check(Path(docx), level=level or None, render=False, comments=out / COMMENTS if copy and not measured else None,
+                   html=None if measured else out / REPORT, **named)
     if "error" not in answer:
         answer["downloads"] = packed(out, answer, Path(docx).stem.replace(SUFFIX, ""))
-        answer |= summarize(answer["findings"]) | placed(Path(docx), answer["findings"]) | {"shared": shared(answer["findings"])}
+        places = {"places": [], "rule_places": {}} if measured else placed(Path(docx), answer["findings"])
+        answer |= summarize(answer["findings"]) | places | {"shared": shared(answer["findings"])}
     return said(answer)
 
 

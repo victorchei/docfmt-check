@@ -39,7 +39,27 @@ function withConfig(py, config, call) {
   }
 }
 
+const PDF_HEAD = "%PDF-";
 const ready = start();
+let pdfLoaded;
+
+async function loadPdfReader() {
+  const { py, site } = await ready;
+  const failed = [];
+  await py.loadPackage(site.pdf.packages, { errorCallback: (line) => failed.push(line) });
+  if (failed.length) throw new Error(failed.join(" "));
+  py.unpackArchive(await read(site.pdf.wheel), "wheel", { extractDir: "/wheel" });
+  py.runPython("import importlib; importlib.invalidate_caches()");
+}
+
+async function readable(bytes) {
+  if (new TextDecoder().decode(bytes.slice(0, PDF_HEAD.length)) !== PDF_HEAD) return;
+  pdfLoaded ??= loadPdfReader().catch((error) => {
+    pdfLoaded = undefined;
+    throw error;
+  });
+  await pdfLoaded;
+}
 
 const calls = {
   async presets() {
@@ -52,6 +72,7 @@ const calls = {
   },
   async check({ bytes, name, preset, level, config, copy }) {
     const { py, page } = await ready;
+    await readable(bytes);
     const path = stored(py, "/work", name, bytes);
     try {
       const answer = withConfig(py, config, (loaded) => JSON.parse(page.run(path, preset, level, "/out", loaded, copy)));
