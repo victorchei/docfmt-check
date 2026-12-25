@@ -9,6 +9,7 @@ const OFFERS = [
 ];
 
 const OPEN_TYPES_UP_TO = 12;
+const UNREAD = "Нічого не перевірено: у PDF немає тексту (схоже на скан). Подайте DOCX.";
 
 const byId = (id) => document.getElementById(id);
 
@@ -52,8 +53,11 @@ function tiles(answer, failed) {
 }
 
 export function report({ answer, files }, rules, name) {
-  const { total, round, groups } = view.findings(answer, rules);
-  byId("summary").textContent = total;
+  const pdf = Boolean(answer.pdf);
+  const unread = pdf && !answer.findings.some((finding) => ["pass", "fail"].includes(finding.status));
+  const { total, round, groups } = view.findings(answer, rules, pdf);
+  byId("pdf-note").hidden = !pdf;
+  byId("summary").textContent = unread ? UNREAD : total;
   byId("work-name").textContent = `Файл: ${name}`;
   byId("round").textContent = round;
   byId("findings").replaceChildren(...groups);
@@ -65,11 +69,11 @@ export function report({ answer, files }, rules, name) {
   byId("formats").open = false;
   const skipped = answer.findings.filter((finding) => finding.status === "not_checked").length;
   byId("clean").textContent = skipped
-    ? `Далі: пунктів, яких перевірка не оцінила, — ${skipped}. Перегляньте їх у розділі «Не перевірено», тоді подавайте роботу.`
+    ? `Далі: пунктів, яких перевірка не оцінила, — ${skipped}. Перегляньте їх у розділі «${pdf ? "Не перевірено з PDF" : "Не перевірено"}», тоді подавайте роботу.`
     : "Далі: перегляньте розділ «Що перевіряє цей тип роботи», тоді подавайте роботу.";
   if (failed > OPEN_TYPES_UP_TO) setFolds(false);
   byId("up").hidden = failed <= OPEN_TYPES_UP_TO;
-  byId("clean").hidden = failed > 0;
+  byId("clean").hidden = failed > 0 || unread;
   byId("unknown-page").hidden = !answer.places?.some((place) => place.kind === "unknown");
   byId("fold-all").hidden = !answer.groups.length;
   for (const [link, made, type] of OFFERS) offer(byId(link), files[made], type, answer.downloads?.[made]);
@@ -83,5 +87,5 @@ export function report({ answer, files }, rules, name) {
     node.classList.toggle("btn-outline-secondary", !primary);
   }
   byId("result").hidden = false;
-  announce(`Перевірку файлу ${name} завершено. ${total}`);
+  announce(`Перевірку файлу ${name} завершено. ${unread ? UNREAD : total}`);
 }

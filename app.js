@@ -42,6 +42,8 @@ const unpick = () => {
 const role = () => document.querySelector("input[name=role]:checked")?.value ?? "";
 const typed = () => Boolean(preset.value || config);
 
+const takesPdf = () => Boolean(!config && presets.find((offered) => offered.id === preset.value)?.pdf);
+
 function arm() {
   go.disabled = !up || !typed() || !usable || pending > 0 || checking;
 }
@@ -64,7 +66,7 @@ function base() {
 }
 
 function chosen() {
-  return edited ? { preset: "", level: level.value, config: edited } : base();
+  return edited ? { preset: base().preset, level: level.value, config: edited } : base();
 }
 
 async function describe(named) {
@@ -211,6 +213,7 @@ async function levels() {
   preset.disabled = Boolean(config);
   unload.hidden = !config;
   offerShare(!config && Boolean(preset.value));
+  steps.accept(takesPdf());
   if (config) byId("preset-note").textContent = "";
   render();
   usable = !config;

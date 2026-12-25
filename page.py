@@ -5,6 +5,7 @@ import zipfile
 from pathlib import Path
 
 from docfmt_ztu import (
+    browser,
     check,
     contract,
     describe,
@@ -17,6 +18,7 @@ from docfmt_ztu import (
 COMMENTS, REPORT, RESULTS, BUNDLE = "comments.docx", "report.html", "results.json", "all.zip"
 SUFFIX = " (перевірено)"
 PDF_HEAD = b"%PDF-"
+DOCX_ONLY = "Цей тип роботи перевіряється лише за документом Word (.docx)."
 NUMBER = r"-?\d{1,4}(?:[.,]\d{1,2})?"
 MEASURE = re.compile(rf"так|ні|по центру|за шириною|за лівим краєм|за правим краєм|{NUMBER}(?: ?× ?{NUMBER})? ?(?:мм|см|пт|%)")
 NAMES = {COMMENTS: f"{SUFFIX}.docx", REPORT: " (звіт).html", RESULTS: " (знахідки).json", BUNDLE: " (результати).zip"}
@@ -68,11 +70,14 @@ def run(docx: str, preset: str, level: str, folder: str, config: str = "", copy:
     except ValueError as error:
         return said({"exit_code": 1, "error": str(error), "findings": []})
     measured = is_pdf(Path(docx))
+    if measured and preset not in browser.PDF_PRESETS:
+        return said({"exit_code": 1, "error": DOCX_ONLY, "findings": []})
     answer = check(Path(docx), level=level or None, render=False, comments=out / COMMENTS if copy and not measured else None,
                    html=None if measured else out / REPORT, **named)
     if "error" not in answer:
         answer["downloads"] = packed(out, answer, Path(docx).stem.replace(SUFFIX, ""))
         places = {"places": [], "rule_places": {}} if measured else placed(Path(docx), answer["findings"])
+        answer["pdf"] = measured
         answer |= summarize(answer["findings"]) | places | {"shared": shared(answer["findings"])}
     return said(answer)
 

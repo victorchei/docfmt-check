@@ -44,6 +44,11 @@ export function loadReady() {
   error.textContent = "";
 }
 
+export function accept(pdf) {
+  document.getElementById("file").accept = pdf ? ".docx,.pdf" : ".docx";
+  document.getElementById("file-label").textContent = pdf ? "Документ Word (.docx) або PDF" : "Документ Word (.docx)";
+}
+
 export function forRole(role) {
   for (const part of document.querySelectorAll("[data-for]")) part.hidden = part.dataset.for !== role;
   document.body.dataset.role = role;

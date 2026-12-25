@@ -153,13 +153,13 @@ function kind(type, answer, about) {
   return made;
 }
 
-export function findings(answer, about) {
+export function findings(answer, about, pdf = false) {
   const groups = answer.groups.map((type) => kind(type, answer, about));
   const skipped = answer.findings.filter((finding) => finding.status === "not_checked");
   const unchecked = skipped.map((finding) => element("li", "",
     mark(about.rules.find((rule) => rule.id === finding.rule)?.title ?? finding.rule), element("span", "expert", `: ${finding.reason}`)));
   const why = element("p", "my-2", "Ці пункти перевірка не оцінила: перегляньте їх самі за вимогами або запитайте викладача.");
-  if (unchecked.length) groups.push(fold(`Не перевірено (${unchecked.length})`, [why, element("ul", "list-unstyled mb-0", ...unchecked)]));
+  if (unchecked.length) groups.push(fold(`${pdf ? "Не перевірено з PDF" : "Не перевірено"} (${unchecked.length})`, [why, element("ul", "list-unstyled mb-0", ...unchecked)]));
   const round = answer.own_comments && "comments_closed" in answer
     ? `Порівняно з попередньою перевіркою: виправлено ${answer.comments_closed}, лишилось ${answer.comments_kept}, нових ${answer.comments_new}.`
     : "";

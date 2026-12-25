@@ -42,7 +42,7 @@
       </section>
       <section data-step="3" hidden>
         <h2 class="h5" tabindex="-1" data-heading>Крок 3 з 3: завантаження роботи</h2>
-        <p class="small">Ви отримаєте перелік зауважень і копію Word з коментарями біля місць. Після завантаження сторінки перевірка триває до пів хвилини. Потрібен файл .docx. Для роботи з Google Docs окремого режиму тут немає: після експорту в .docx частина зауважень може бути хибною.</p>
+        <p class="small">Ви отримаєте перелік зауважень і копію Word з коментарями біля місць. Після завантаження сторінки перевірка триває до пів хвилини. Потрібен файл .docx; для звіту з практики можна подати й PDF. Для роботи з Google Docs окремого режиму тут немає: після експорту в .docx частина зауважень може бути хибною.</p>
         <div class="row g-3">
           <div class="col-12" data-for="teacher" hidden>
             <label for="config" class="form-label">Власні вимоги викладача (.json або .toml, необов'язково)</label>
@@ -52,7 +52,7 @@
             </div>
           </div>
           <div class="col-12">
-            <label for="file" class="form-label">Документ Word (.docx)</label>
+            <label id="file-label" for="file" class="form-label">Документ Word (.docx)</label>
             <div class="dropzone">
               <span class="dropzone-title" aria-hidden="true">Перетягніть файл сюди або натисніть, щоб вибрати</span>
               <span id="file-name" class="dropzone-name"></span>
@@ -109,6 +109,7 @@
         </div>
       </details>
       <p id="again" class="small text-body-secondary">Виправте роботу в копії з коментарями й перевірте її знову: виправлені зауваження закриються.</p>
+      <p id="pdf-note" class="alert alert-warning py-2" hidden>Це PDF: частину пунктів із нього перевірити не можна, вони в розділі «Не перевірено з PDF». Копії Word з коментарями для PDF немає. Якщо є DOCX роботи, перевірте його.</p>
       <p id="clean" class="mb-2" hidden></p>
       <p id="unknown-page" class="small text-body-secondary" hidden>«Сторінка невідома»: у файлі немає позначок сторінок Word. Місце шукайте за цитатою або в копії з коментарями.</p>
       <div id="fold-all" class="mb-2" hidden>
@@ -126,7 +127,7 @@
     </details>
     <details class="teacher-only mb-3" data-from="3" hidden>
       <summary class="h5">Чого немає в браузерній версії</summary>
-      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-pdf" data-refused="check --pdf" disabled><label class="form-check-label" for="no-pdf">Перевірка за PDF роботи</label><small class="d-block text-body-secondary"></small></div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" id="no-pdf" data-refused="check --pdf" disabled><label class="form-check-label" for="no-pdf">Звірка роботи з її PDF-копією</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-sign" data-refused="verify-signature" disabled><label class="form-check-label" for="no-sign">Перевірка електронного підпису</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-fix" data-refused="fix" disabled><label class="form-check-label" for="no-fix">Автоматичне виправлення</label><small class="d-block text-body-secondary"></small></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
