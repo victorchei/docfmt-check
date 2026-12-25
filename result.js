@@ -1,3 +1,4 @@
+import { written } from "./export.js";
 import * as view from "./view.js";
 import { track } from "./work.js";
 
@@ -21,11 +22,34 @@ export function offer(link, bytes, type, name) {
   link.download = name;
 }
 
+let listing = "";
+
+async function copyListing() {
+  const said = byId("copied");
+  try {
+    await navigator.clipboard.writeText(listing);
+    said.textContent = "Скопійовано.";
+  } catch {
+    said.textContent = "Браузер не дав скопіювати: завантажте TXT.";
+  }
+}
+
+function assist(answer, rules, name, failed) {
+  const work = { type: byId("preset").selectedOptions[0]?.textContent || "власна конфігурація", level: byId("level").value };
+  listing = failed ? written(answer, rules, work, false) : "";
+  const stem = name.replace(/\.[^.]*$/, "");
+  offer(byId("md"), failed && written(answer, rules, work, true), "text/markdown", `${stem}-zauvazhennia.md`);
+  offer(byId("txt"), listing, "text/plain", `${stem}-zauvazhennia.txt`);
+  byId("copied").textContent = "";
+  byId("assist").hidden = !failed;
+}
+
 function setFolds(open) {
   for (const type of byId("findings").querySelectorAll("details.type")) type.open = open;
 }
 
 export function bind() {
+  byId("copy-text").addEventListener("click", copyListing);
   byId("collapse").addEventListener("click", () => setFolds(false));
   byId("expand").addEventListener("click", () => setFolds(true));
 }
@@ -86,6 +110,7 @@ export function report({ answer, files }, rules, name) {
     node.classList.toggle("btn-primary", primary);
     node.classList.toggle("btn-outline-secondary", !primary);
   }
+  assist(answer, rules, name, failed);
   byId("result").hidden = false;
   announce(`Перевірку файлу ${name} завершено. ${unread ? UNREAD : total}`);
 }

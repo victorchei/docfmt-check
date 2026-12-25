@@ -1,7 +1,7 @@
 import { actions, element, mark } from "./work.js";
 
 const LEVELS = { bachelor: "бакалавр", master: "магістр", junior: "молодший бакалавр" };
-const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
+export const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
 const STATES = {
   judged: "Перевіряється в браузері",
   needs_render: "Потребує верстки сторінок: у браузері не перевіряється",
@@ -126,14 +126,16 @@ export function closed(capability) {
   }
 }
 
-const unended = (value) => (value || "—").replace(/\.$/, "");
-const asked = (value, title) => (value === "так" || value === "ні" ? `${title}: ${value}` : unended(value));
+export const unended = (value) => (value || "—").replace(/\.$/, "");
+export const asked = (value, title) => (value === "так" || value === "ні" ? `${title}: ${value}` : unended(value));
+
+export const located = (where, place, quote) => (place ? `${place}: ${quote ?? where}` : where);
 
 function group([id, found], about, line) {
   const rule = about.rules.find((entry) => entry.id === id);
   const [label, color] = SEVERITY[found[0].severity] ?? [found[0].severity, "text-bg-secondary"];
   const items = found.map((finding) => element("li", "list-group-item",
-    element("div", "fw-semibold text-break", finding.place ? `${finding.place}: ${finding.quote ?? finding.where}` : finding.where),
+    element("div", "fw-semibold text-break", located(finding.where, finding.place, finding.quote)),
     element("div", "text-break", `Вимога: ${asked(finding.expected, rule?.title ?? id)}. У роботі: ${unended(finding.actual)}.`),
     actions(id, rule, finding.shared)));
   const title = [element("span", `badge ${color} me-2`, label), `${rule?.title ?? id} (${found.length})`,
