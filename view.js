@@ -67,18 +67,18 @@ function numbers(rule, about) {
   return found.map((value) => element("div", "small", `${value.label}: ${allowed(value)}`));
 }
 
-function requirement(rule, about) {
+function requirement(rule, about, expert) {
   const later = rule.state === "judged" ? null
     : element("span", "badge text-bg-secondary ms-2", "не перевіряється в браузері");
   return element("li", "mb-1", ...[rule.title, later, ...numbers(rule, about),
     rule.hint && !rule.hint.includes("«Очікувалось»") ? element("small", "text-body-secondary d-block", rule.hint) : null,
-    element("small", "text-body-secondary expert", rule.id)].filter(Boolean));
+    expert ? element("small", "text-body-secondary expert", rule.id) : null].filter(Boolean));
 }
 
-function rules(about) {
+function rules(about, expert) {
   const applied = about.rules.filter((rule) => !UNAPPLIED.includes(rule.state));
   return grouped(applied, (rule) => rule.topic).map(([topic, found]) =>
-    fold(`${topic} (${found.length})`, [element("ul", "mb-0", ...found.map((rule) => requirement(rule, about)))]));
+    fold(`${topic} (${found.length})`, [element("ul", "mb-0", ...found.map((rule) => requirement(rule, about, expert)))]));
 }
 
 function values(about, extra) {
@@ -117,12 +117,37 @@ export function unjudged(about) {
   return `У браузері не перевіряються: правил, що потребують верстки сторінок, — ${layout}; ще не реалізованих — ${later}. Перелік — у розділі «Що перевіряє цей тип роботи».`;
 }
 
+const lower = (text) => text.toLocaleLowerCase("uk").replace(/[\u2019\u02bc]/g, "'");
+const NONE = "Такого правила немає: спробуйте інше слово.";
+
+function search(groups) {
+  const box = element("input", "form-control mb-2");
+  box.type = "search";
+  box.placeholder = "Пошук серед правил: кегль, поле, рисунок";
+  box.ariaLabel = "Пошук серед правил";
+  const none = element("p", "small", "");
+  none.role = "status";
+  box.addEventListener("input", () => {
+    const sought = lower(box.value.trim());
+    for (const group of groups) {
+      const items = [...group.querySelectorAll("li")];
+      const topic = lower(group.querySelector("summary").textContent.replace(/ \(\d+\)$/, "")).includes(sought);
+      for (const item of items) item.hidden = !topic && !lower(item.textContent).includes(sought);
+      group.hidden = items.every((item) => item.hidden);
+      group.open = Boolean(sought) && !group.hidden;
+    }
+    none.textContent = groups.every((group) => group.hidden) ? NONE : "";
+  });
+  return [box, none];
+}
+
 export function preset(about, extra, expert) {
   const head = about.status === "approved"
     ? element("div", "alert alert-success py-2", "Вимоги затверджені.")
     : element("div", "alert alert-warning py-2", element("span", "badge text-bg-warning me-2", about.status === "draft" ? "чернетка" : "без статусу"),
       "Вимоги цього типу роботи ще не затверджені: результат орієнтовний.");
-  return [head, ...rules(about), expert ? values(about, extra) : null].filter(Boolean);
+  const groups = rules(about, expert);
+  return [head, ...search(groups), ...groups, expert ? values(about, extra) : null].filter(Boolean);
 }
 
 export function deviations(edits, undo) {
