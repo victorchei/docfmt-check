@@ -103,7 +103,8 @@ async function show() {
     if (!same(named)) return;
     if (up && !checking) say("");
     byId("unjudged").textContent = view.unjudged(answer);
-    about.replaceChildren(...view.preset(answer, named.config || role() !== "teacher" ? null : editing(answer.config_base)));
+    about.replaceChildren(...view.preset(answer,
+      named.config || role() !== "teacher" ? null : editing(answer.config_base), role() === "teacher"));
   } catch (error) {
     if (same(named)) unread(error);
     return false;

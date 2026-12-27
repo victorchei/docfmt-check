@@ -2,13 +2,8 @@ import { actions, element, mark } from "./work.js";
 
 const LEVELS = { bachelor: "бакалавр", master: "магістр", junior: "молодший бакалавр" };
 export const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
-const STATES = {
-  judged: "Перевіряється в браузері",
-  needs_render: "Потребує верстки сторінок: у браузері не перевіряється",
-  not_implemented: "Ще не перевіряється",
-  na: "Не стосується цього типу роботи",
-};
 const OPEN_UP_TO = 5;
+const UNAPPLIED = ["na", "off"];
 
 export const levelName = (name) => LEVELS[name] ?? name;
 
@@ -57,13 +52,18 @@ export function allowed({ kind, value, unit }) {
   return `${lead}${said}${unit ? ` ${unit}` : ""}`;
 }
 
+function requirement(rule) {
+  const later = rule.state === "judged" ? null
+    : element("span", "badge text-bg-secondary ms-2", "не перевіряється в браузері");
+  return element("li", "mb-1", ...[rule.title, later,
+    rule.hint && !rule.hint.includes("«Очікувалось»") ? element("small", "text-body-secondary d-block", rule.hint) : null,
+    element("small", "text-body-secondary expert", rule.id)].filter(Boolean));
+}
+
 function rules(about) {
-  return Object.entries(STATES).map(([state, title]) => {
-    const found = about.rules.filter((rule) => rule.state === state);
-    if (!found.length) return null;
-    const items = found.map((rule) => element("li", "", rule.title, " ", element("small", "text-body-secondary expert", rule.id)));
-    return fold(`${title} (${found.length})`, [element("ul", "mb-0", ...items)]);
-  });
+  const applied = about.rules.filter((rule) => !UNAPPLIED.includes(rule.state));
+  return grouped(applied, (rule) => rule.topic).map(([topic, found]) =>
+    fold(`${topic} (${found.length})`, [element("ul", "mb-0", ...found.map(requirement))]));
 }
 
 function values(about, extra) {
@@ -102,12 +102,12 @@ export function unjudged(about) {
   return `У браузері не перевіряються: правил, що потребують верстки сторінок, — ${layout}; ще не реалізованих — ${later}. Перелік — у розділі «Що перевіряє цей тип роботи».`;
 }
 
-export function preset(about, extra) {
+export function preset(about, extra, expert) {
   const head = about.status === "approved"
     ? element("div", "alert alert-success py-2", "Вимоги затверджені.")
     : element("div", "alert alert-warning py-2", element("span", "badge text-bg-warning me-2", about.status === "draft" ? "чернетка" : "без статусу"),
       "Вимоги цього типу роботи ще не затверджені: результат орієнтовний.");
-  return [head, ...rules(about), values(about, extra)].filter(Boolean);
+  return [head, ...rules(about), expert ? values(about, extra) : null].filter(Boolean);
 }
 
 export function deviations(edits, undo) {
