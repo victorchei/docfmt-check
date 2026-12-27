@@ -4,6 +4,8 @@ const LEVELS = { bachelor: "бакалавр", master: "магістр", junior:
 export const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
 const OPEN_UP_TO = 5;
 const UNAPPLIED = ["na", "off"];
+const UNITS = { mm: "мм", cm: "см", pt: "пт", twips: "твіп.", items: "шт.", pages: "стор.", author_sheets: "авт. арк.",
+  levels: "рівн.", chars: "знак.", lines: "інт." };
 
 export const levelName = (name) => LEVELS[name] ?? name;
 
@@ -42,20 +44,33 @@ function fold(title, body, open = false, classes = "card card-body p-2 mb-2") {
 function word(value) {
   if (value === true) return "так";
   if (value === false) return "ні";
-  if (Array.isArray(value)) return value.map(word).join(", ");
+  if (Array.isArray(value)) return value.map(word).join("; ");
+  if (typeof value === "number") return value.toLocaleString("uk-UA");
   return value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
 export function allowed({ kind, value, unit }) {
   const said = kind === "range" ? `від ${word(value[0])} до ${word(value[1])}` : word(value);
   const lead = { min: "не менше ", max: "не більше ", one_of: "одне з: ", any: "будь-яке " }[kind] ?? "";
-  return `${lead}${said}${unit ? ` ${unit}` : ""}`;
+  return `${lead}${said}${unit ? ` ${UNITS[unit] ?? unit}` : ""}`;
 }
 
-function requirement(rule) {
+const numeric = (value) => [value].flat().every((item) => typeof item === "number");
+
+const family = (path) => path.replace(/^role\.[^.]+\./, "role.*.");
+const judges = (rule, path, held) => rule.params.includes(path)
+  || rule.params.some((param) => held.has(param) && family(param) === family(path));
+
+function numbers(rule, about) {
+  const held = new Set(about.values.map((value) => value.path));
+  const found = about.values.filter((value) => judges(rule, value.path, held) && value.label && numeric(value.value));
+  return found.map((value) => element("div", "small", `${value.label}: ${allowed(value)}`));
+}
+
+function requirement(rule, about) {
   const later = rule.state === "judged" ? null
     : element("span", "badge text-bg-secondary ms-2", "не перевіряється в браузері");
-  return element("li", "mb-1", ...[rule.title, later,
+  return element("li", "mb-1", ...[rule.title, later, ...numbers(rule, about),
     rule.hint && !rule.hint.includes("«Очікувалось»") ? element("small", "text-body-secondary d-block", rule.hint) : null,
     element("small", "text-body-secondary expert", rule.id)].filter(Boolean));
 }
@@ -63,7 +78,7 @@ function requirement(rule) {
 function rules(about) {
   const applied = about.rules.filter((rule) => !UNAPPLIED.includes(rule.state));
   return grouped(applied, (rule) => rule.topic).map(([topic, found]) =>
-    fold(`${topic} (${found.length})`, [element("ul", "mb-0", ...found.map(requirement))]));
+    fold(`${topic} (${found.length})`, [element("ul", "mb-0", ...found.map((rule) => requirement(rule, about)))]));
 }
 
 function values(about, extra) {
