@@ -278,6 +278,7 @@ async function load() {
 }
 
 bind();
+steps.requirements();
 preset.addEventListener("change", () => {
   keep(new Map(), null);
   another.hidden = true;

@@ -17,6 +17,32 @@ export function showSteps(now, moved) {
   if (moved && !arrowing) document.querySelector(`[data-step="${now}"] [data-heading]`)?.focus();
 }
 
+export function requirements() {
+  const [entry, about, preset, student] = ["to-requirements", "about", "preset", "role-student"].map((id) => document.getElementById(id));
+  const box = about.closest("details");
+  let wanted = false;
+  const open = () => {
+    if (!wanted || !about.children.length) return;
+    wanted = false;
+    box.open = true;
+    box.scrollIntoView({ block: "start" });
+    document.getElementById("done").textContent = "Вимоги відкрито нижче.";
+  };
+  new MutationObserver(open).observe(about, { childList: true });
+  document.getElementById("form").addEventListener("change", (event) => {
+    if (event.isTrusted && ["role", "file", "config"].includes(event.target.name || event.target.id)) wanted = false;
+  });
+  entry.addEventListener("click", () => {
+    wanted = true;
+    if (!document.querySelector("input[name=role]:checked")) {
+      student.checked = true;
+      student.dispatchEvent(new Event("change"));
+    }
+    open();
+    if (wanted) preset.focus();
+  });
+}
+
 export function lock(controls, sections) {
   document.getElementById("done").textContent = "";
   const was = controls.map((control) => [control, control.disabled]);
