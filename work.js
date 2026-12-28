@@ -55,6 +55,12 @@ async function copy(text, note) {
   }
 }
 
+export function explained(rule) {
+  const example = rule?.example;
+  return [rule?.explain ? element("p", "mb-1", rule.explain) : null,
+    example ? element("p", "small mb-1", `Правильно: «${example.right}» · Неправильно: «${example.wrong}»`) : null].filter(Boolean);
+}
+
 export function actions(id, rule, shared) {
   const fixed = mark("Виправлено");
   fixed.querySelector("input").classList.add("fixed");
@@ -65,8 +71,7 @@ export function actions(id, rule, shared) {
   note.setAttribute("role", "status");
   wrong.addEventListener("click", () => {
     const version = byId("release").textContent.match(/^Версія ([^,]+)/)?.[1] ?? "невідома";
-    const hint = rule?.hint?.includes("«Очікувалось»") ? "" : rule?.hint;
-    const wanted = shared?.expected || hint || rule?.title || id;
+    const wanted = shared?.expected || rule?.title || id;
     const found = shared?.actual || "не скопійовано: може містити текст роботи";
     copy(`Правило: ${id} (${rule?.title ?? id})\nВимога: ${wanted.replace(/\s+/g, " ")}\nУ роботі: ${found}\nВерсія: ${version}`, note);
   });

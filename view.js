@@ -1,4 +1,4 @@
-import { actions, element, mark } from "./work.js";
+import { actions, element, explained, mark } from "./work.js";
 
 const LEVELS = { bachelor: "бакалавр", master: "магістр", junior: "молодший бакалавр" };
 export const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
@@ -79,10 +79,11 @@ const applied = (about) => about.rules.filter((rule) => !UNAPPLIED.includes(rule
 function requirement(rule, about, held) {
   const later = rule.state === "judged" ? null
     : element("span", "badge text-bg-secondary ms-2", "не перевіряється в браузері");
-  const hint = rule.hint && !rule.hint.includes("«Очікувалось»") ? element("p", "mb-0", `Як виправити: ${rule.hint}`) : null;
+  const where = rule.hint?.includes("«Очікувалось»") ? " («Очікувалось» — рядок зауваження після перевірки)" : "";
+  const hint = rule.hint ? element("p", "mb-0", `Як виправити: ${rule.hint}${where}`) : null;
   const found = about.values.filter((value) => judges(rule, value.path, held) && said(value));
   const lines = found.map((value) => element("div", "small", `${nameOf(value)}: ${allowed(value)}`));
-  const made = element("div", "req", ...[element("h4", "h6 mb-1", ...[rule.title, later].filter(Boolean)), ...lines, hint].filter(Boolean));
+  const made = element("div", "req", ...[element("h4", "h6 mb-1", ...[rule.title, later].filter(Boolean)), ...explained(rule), ...lines, hint].filter(Boolean));
   made.dataset.item = rule.title;
   return made;
 }
@@ -197,7 +198,7 @@ function group([id, found], about, line) {
     actions(id, rule, finding.shared)));
   const title = [element("span", `badge ${color} me-2`, label), `${rule?.title ?? id} (${found.length})`,
     line ? element("small", "text-body-secondary ms-2 place", line) : null].filter(Boolean);
-  const body = [rule?.hint ? element("p", "my-2", `Як виправити: ${rule.hint.replace("«Очікувалось»", "«Вимога»")}`) : null,
+  const body = [...explained(rule), rule?.hint ? element("p", "my-2", `Як виправити: ${rule.hint.replace("«Очікувалось»", "«Вимога»")}`) : null,
     element("ul", "list-group list-group-flush", ...items), element("small", "text-body-secondary expert", id)];
   const made = fold(title, body.filter(Boolean), found.length <= OPEN_UP_TO);
   made.dataset.severity = found[0].severity;
