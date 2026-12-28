@@ -1,3 +1,4 @@
+import { menus, turn } from "./menu.js";
 import { ask, start } from "./calls.js";
 import * as editor from "./editor.js";
 import { follow, offerShare } from "./link.js";
@@ -91,6 +92,7 @@ function clear() {
   byId("unjudged").textContent = "";
   view.samples(byId("samples"), config ? null : presets.find((offered) => offered.id === preset.value), level.value);
   about.replaceChildren();
+  byId("no-preset").hidden = Boolean(preset.value || config);
   if (!checking) say("");
 }
 
@@ -104,7 +106,9 @@ async function show() {
     if (up && !checking) say("");
     byId("unjudged").textContent = view.unjudged(answer);
     about.replaceChildren(...view.preset(answer,
-      named.config || role() !== "teacher" ? null : editing(answer.config_base), role() === "teacher"));
+      named.config || role() !== "teacher" ? null : editing(answer.config_base), role() === "teacher",
+      [named.config?.name ?? preset.selectedOptions[0]?.text, named.level && view.levelName(named.level)].filter(Boolean).join(" · ")));
+    byId("no-preset").hidden = true;
   } catch (error) {
     if (same(named)) unread(error);
     return false;
@@ -113,6 +117,7 @@ async function show() {
 
 function unread(error) {
   const refused = view.rejected(error);
+  if (document.body.dataset.view === "requirements") about.replaceChildren(view.element("p", "", "Вимоги не прочиталися: причина на вкладці перевірки."));
   say(refused ? `Конфігурацію не прийнято: ${refused}` : `Не вдалося прочитати вимоги: ${view.explain(error)}`, "danger");
 }
 
@@ -278,7 +283,8 @@ async function load() {
 }
 
 bind();
-steps.requirements();
+menus();
+steps.requirements(() => turn("requirements"));
 preset.addEventListener("change", () => {
   keep(new Map(), null);
   another.hidden = true;

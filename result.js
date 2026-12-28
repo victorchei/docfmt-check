@@ -94,7 +94,7 @@ export function report({ answer, files }, rules, name) {
   const skipped = answer.findings.filter((finding) => finding.status === "not_checked").length;
   byId("clean").textContent = skipped
     ? `Далі: пунктів, яких перевірка не оцінила, — ${skipped}. Перегляньте їх у розділі «${pdf ? "Не перевірено з PDF" : "Не перевірено"}», тоді подавайте роботу.`
-    : "Далі: перегляньте розділ «Що перевіряє цей тип роботи», тоді подавайте роботу.";
+    : "Далі: перегляньте сторінку «Що перевіряє», тоді подавайте роботу.";
   if (failed > OPEN_TYPES_UP_TO) setFolds(false);
   byId("up").hidden = failed <= OPEN_TYPES_UP_TO;
   byId("clean").hidden = failed > 0 || unread;

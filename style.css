@@ -12,12 +12,9 @@ body {
   line-height: 1.55;
 }
 
-main.container {
-  max-width: 46rem;
-}
-
+main.container,
 main.container.wide {
-  max-width: 80rem;
+  max-width: 96rem;
 }
 
 .hero {
@@ -55,7 +52,7 @@ main.container.wide {
 
 @media (min-width: 992px) {
   main.wide .layout {
-    grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     align-items: start;
   }
 }
@@ -220,3 +217,119 @@ body[data-role="student"] .expert {
   --bs-btn-hover-color: #000;
   --bs-btn-hover-bg: #ced4da;
 }
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+  margin-bottom: 1rem;
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.tab,
+.menu-link {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: none;
+}
+
+.tab {
+  padding-inline: 1rem;
+  font-weight: 600;
+}
+
+.menu-link {
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  text-align: start;
+}
+
+.tab:hover,
+.menu-link:hover {
+  background: var(--bs-secondary-bg);
+}
+
+.tab[aria-current],
+.menu-link[aria-current] {
+  color: var(--bs-primary-text-emphasis);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.menu {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.frame {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.side[hidden],
+.on-page {
+  display: none;
+}
+
+.side .menu {
+  display: none;
+}
+
+#view-requirements {
+  max-width: 52rem;
+}
+
+.req + .req {
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+@media (min-width: 992px) {
+  .frame {
+    grid-template-columns: 14rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .middle {
+    grid-column: 2;
+  }
+
+  .side,
+  .on-page {
+    position: sticky;
+    top: 4.5rem;
+    max-height: calc(100vh - 5rem);
+    overflow-y: auto;
+  }
+
+  .side .menu {
+    display: block;
+  }
+
+  .side select {
+    display: none;
+  }
+}
+
+@media (min-width: 1400px) {
+  .frame {
+    grid-template-columns: 14rem minmax(0, 1fr) 14rem;
+  }
+
+  .on-page:not([hidden]) {
+    display: block;
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+html { scroll-padding-top: 4.5rem; }

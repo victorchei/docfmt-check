@@ -41,7 +41,16 @@ function fold(title, body, open = false, classes = "card card-body p-2 mb-2") {
   return made;
 }
 
+const WORDS = { justify: "по ширині", center: "по центру", left: "ліворуч", right: "праворуч", upper: "великими літерами",
+  sentence: "як у реченні", lower: "малими літерами", black: "чорний", auto: "авто", above: "над", below: "під" };
+const ROLES = { appendix_divider: "Розділювач додатків", appendix_heading: "Заголовок додатка", appendix_title: "Назва додатка",
+  bibliography_heading: "Заголовок переліку джерел", bibliography_item: "Джерело в переліку", body: "Основний текст",
+  caption_figure: "Підпис рисунка", caption_table: "Підпис таблиці", code: "Лістинг", formula: "Формула",
+  formula_where: "Пояснення до формули", heading_1: "Заголовок 1 рівня", heading_2: "Заголовок 2 рівня",
+  heading_3: "Заголовок 3 рівня", heading_4: "Заголовок 4 рівня", table_cell: "Клітинка таблиці" };
+
 function word(value) {
+  if (Object.hasOwn(WORDS, value)) return WORDS[value];
   if (value === true) return "так";
   if (value === false) return "ні";
   if (Array.isArray(value)) return value.map(word).join("; ");
@@ -61,24 +70,33 @@ const family = (path) => path.replace(/^role\.[^.]+\./, "role.*.");
 const judges = (rule, path, held) => rule.params.includes(path)
   || rule.params.some((param) => held.has(param) && family(param) === family(path));
 
-function numbers(rule, about) {
-  const held = new Set(about.values.map((value) => value.path));
-  const found = about.values.filter((value) => judges(rule, value.path, held) && value.label && numeric(value.value));
-  return found.map((value) => element("div", "small", `${value.label}: ${allowed(value)}`));
-}
+const roleName = (path) => (path.startsWith("role.") ? ROLES[path.split(".")[1]] : undefined);
+const nameOf = (value) => value.label || roleName(value.path);
+const said = (value) => Boolean(roleName(value.path)) || Boolean(value.label) && numeric(value.value);
 
-function requirement(rule, about, expert) {
+const applied = (about) => about.rules.filter((rule) => !UNAPPLIED.includes(rule.state));
+
+function requirement(rule, about, held) {
   const later = rule.state === "judged" ? null
     : element("span", "badge text-bg-secondary ms-2", "не перевіряється в браузері");
-  return element("li", "mb-1", ...[rule.title, later, ...numbers(rule, about),
-    rule.hint && !rule.hint.includes("«Очікувалось»") ? element("small", "text-body-secondary d-block", rule.hint) : null,
-    expert ? element("small", "text-body-secondary expert", rule.id) : null].filter(Boolean));
+  const hint = rule.hint && !rule.hint.includes("«Очікувалось»") ? element("p", "mb-0", `Як виправити: ${rule.hint}`) : null;
+  const found = about.values.filter((value) => judges(rule, value.path, held) && said(value));
+  const lines = found.map((value) => element("div", "small", `${nameOf(value)}: ${allowed(value)}`));
+  const made = element("div", "req", ...[element("h4", "h6 mb-1", ...[rule.title, later].filter(Boolean)), ...lines, hint].filter(Boolean));
+  made.dataset.item = rule.title;
+  return made;
 }
 
-function rules(about, expert) {
-  const applied = about.rules.filter((rule) => !UNAPPLIED.includes(rule.state));
-  return grouped(applied, (rule) => rule.topic).map(([topic, found]) =>
-    fold(`${topic} (${found.length})`, [element("ul", "mb-0", ...found.map((rule) => requirement(rule, about, expert)))]));
+function section(title, body) {
+  const made = element("section", "card card-body mb-3", element("h3", "h5", title), ...body);
+  made.dataset.section = title;
+  return made;
+}
+
+function rules(about) {
+  const held = new Set(about.values.map((value) => value.path));
+  return grouped(applied(about), (rule) => rule.topic).map(([topic, found]) =>
+    section(topic, found.map((rule) => requirement(rule, about, held))));
 }
 
 function values(about, extra) {
@@ -88,7 +106,7 @@ function values(about, extra) {
       element("div", "text-break", allowed(value)),
       element("small", "text-body-secondary d-block", value.source_title || value.source || ""),
       extra?.(value) ?? null))));
-  return fold(`Значення вимог (${about.values.length})`, groups);
+  return section("Змінити значення вимог", groups);
 }
 
 const REASONS = [
@@ -114,40 +132,39 @@ export function unjudged(about) {
   const count = (state) => about.rules.filter((rule) => rule.state === state).length;
   const [layout, later] = [count("needs_render"), count("not_implemented")];
   if (!layout && !later) return "";
-  return `У браузері не перевіряються: правил, що потребують верстки сторінок, — ${layout}; ще не реалізованих — ${later}. Перелік — у розділі «Що перевіряє цей тип роботи».`;
+  return `У браузері не перевіряються: правил, що потребують верстки сторінок, — ${layout}; ще не реалізованих — ${later}. Перелік — на сторінці «Що перевіряє».`;
 }
 
 const lower = (text) => text.toLocaleLowerCase("uk").replace(/[\u2019\u02bc]/g, "'");
 const NONE = "Такого правила немає: спробуйте інше слово.";
 
-function search(groups) {
-  const box = element("input", "form-control mb-2");
+function search(sections) {
+  const box = element("input", "form-control mb-3");
   box.type = "search";
-  box.placeholder = "Пошук серед правил: кегль, поле, рисунок";
-  box.ariaLabel = "Пошук серед правил";
+  box.placeholder = "Пошук серед вимог: кегль, поле, рисунок";
+  box.ariaLabel = "Пошук серед вимог";
   const none = element("p", "small", "");
   none.role = "status";
   box.addEventListener("input", () => {
     const sought = lower(box.value.trim());
-    for (const group of groups) {
-      const items = [...group.querySelectorAll("li")];
-      const topic = lower(group.querySelector("summary").textContent.replace(/ \(\d+\)$/, "")).includes(sought);
+    for (const part of sections) {
+      const items = [...part.querySelectorAll(".req")];
+      const topic = lower(part.dataset.section).includes(sought);
       for (const item of items) item.hidden = !topic && !lower(item.textContent).includes(sought);
-      group.hidden = items.every((item) => item.hidden);
-      group.open = Boolean(sought) && !group.hidden;
+      part.hidden = items.every((item) => item.hidden);
     }
-    none.textContent = groups.every((group) => group.hidden) ? NONE : "";
+    none.textContent = sections.every((part) => part.hidden) ? NONE : "";
   });
   return [box, none];
 }
 
-export function preset(about, extra, expert) {
+export function preset(about, extra, expert, title) {
   const head = about.status === "approved"
     ? element("div", "alert alert-success py-2", "Вимоги затверджені.")
     : element("div", "alert alert-warning py-2", element("span", "badge text-bg-warning me-2", about.status === "draft" ? "чернетка" : "без статусу"),
       "Вимоги цього типу роботи ще не затверджені: результат орієнтовний.");
-  const groups = rules(about, expert);
-  return [head, ...search(groups), ...groups, expert ? values(about, extra) : null].filter(Boolean);
+  const sections = rules(about);
+  return [element("h2", "h4", title), head, ...search(sections), ...sections, expert ? values(about, extra) : null].filter(Boolean);
 }
 
 export function deviations(edits, undo) {
@@ -184,6 +201,7 @@ function group([id, found], about, line) {
     element("ul", "list-group list-group-flush", ...items), element("small", "text-body-secondary expert", id)];
   const made = fold(title, body.filter(Boolean), found.length <= OPEN_UP_TO);
   made.dataset.severity = found[0].severity;
+  made.dataset.item = rule?.title ?? id;
   return made;
 }
 
@@ -192,6 +210,7 @@ function kind(type, answer, about) {
     entry.indices.map((index) => ({ ...answer.findings[index], place: answer.places?.[index]?.label, quote: answer.places?.[index]?.quote, shared: answer.shared?.[index] }))], about, answer.rule_places?.[entry.rule]));
   const made = fold(type.heading, rules, type.errors > 0, "card card-body p-2 mb-3 type");
   made.dataset.type = type.id;
+  made.dataset.section = type.heading;
   return made;
 }
 

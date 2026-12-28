@@ -16,16 +16,27 @@
       <p class="lead-line">Знайдіть помилки оформлення до того, як здавати.</p>
       <p class="privacy">Файл перевіряється у вашому браузері й нікуди не надсилається.</p>
     </header>
+    <nav class="tabs" aria-label="Сторінки">
+      <button type="button" id="tab-check" class="tab">Перевірити роботу</button>
+      <button type="button" id="tab-requirements" class="tab">Що перевіряє</button>
+    </nav>
+    <div class="frame">
+    <nav id="menu-box" class="side" aria-label="Розділи сторінки" hidden>
+      <ul id="menu" class="menu"></ul>
+      <select id="menu-pick" class="form-select" aria-label="Розділ"></select>
+    </nav>
+    <div class="middle">
+    <div id="view-check">
     <div class="layout">
     <div class="col-side">
     <form id="form" class="card card-body mb-3">
-      <section data-step="1" class="mb-3">
+      <section data-step="1" data-section="Хто ви" class="mb-3">
         <h2 class="h5" tabindex="-1" data-heading>Крок 1 з 3: хто ви</h2>
         <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="role" id="role-student" value="student"><label class="form-check-label" for="role-student">Студент</label></div>
         <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="role" id="role-teacher" value="teacher"><label class="form-check-label" for="role-teacher">Викладач</label></div>
         <button id="to-requirements" type="button" class="btn btn-link btn-sm d-block p-0 mt-1">Спершу подивитися вимоги до робіт</button>
       </section>
-      <section data-step="2" class="mb-3" hidden>
+      <section data-step="2" data-section="Яка робота" class="mb-3" hidden>
         <h2 class="h5" tabindex="-1" data-heading>Крок 2 з 3: яка робота</h2>
         <label for="preset" class="form-label">Тип роботи</label>
         <select id="preset" class="form-select" required aria-describedby="preset-note"></select>
@@ -41,7 +52,7 @@
         </div>
         <div id="samples" class="d-flex flex-wrap gap-2 small mt-3" hidden></div>
       </section>
-      <section data-step="3" hidden>
+      <section data-step="3" data-section="Файл" hidden>
         <h2 class="h5" tabindex="-1" data-heading>Крок 3 з 3: завантаження роботи</h2>
         <p class="small">Ви отримаєте перелік зауважень і копію Word з коментарями біля місць. Після завантаження сторінки перевірка триває до пів хвилини. Потрібен файл .docx; для звіту з практики можна подати й PDF. Для роботи з Google Docs окремого режиму тут немає: після експорту в .docx частина зауважень може бути хибною.</p>
         <div class="row g-3">
@@ -92,7 +103,7 @@
       </div>
     </section>
     <p id="done" class="visually-hidden" role="status"></p>
-    <section id="result" class="mb-3" hidden>
+    <section id="result" class="mb-3" data-section="Результат" hidden>
       <h2 class="h5" id="summary" tabindex="-1"></h2>
       <p id="work-name" class="small text-body-secondary text-break mb-1"></p>
       <p id="round" class="mb-2"></p>
@@ -131,10 +142,6 @@
       <div id="findings"></div>
       <a id="up" class="btn btn-outline-secondary" href="#summary" hidden>До підсумку</a>
     </section>
-    <details class="mb-3" data-from="3" hidden>
-      <summary class="h5">Що перевіряє цей тип роботи</summary>
-      <div id="about"></div>
-    </details>
     <details class="teacher-only mb-3" data-from="3" hidden>
       <summary class="h5">Чого немає в браузерній версії</summary>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-pdf" data-refused="check --pdf" disabled><label class="form-check-label" for="no-pdf">Звірка роботи з її PDF-копією</label><small class="d-block text-body-secondary"></small></div>
@@ -143,6 +150,20 @@
       <div class="form-check"><input class="form-check-input" type="checkbox" id="no-gdoc" data-refused="check --gdoc" disabled><label class="form-check-label" for="no-gdoc">Коментарі в Google Docs</label><small class="d-block text-body-secondary"></small></div>
     </details>
     </div>
+    </div>
+    </div>
+    <div id="view-requirements" hidden>
+      <div id="no-preset" class="card card-body mb-3">
+        <p class="mb-2">Спершу оберіть тип роботи: вимоги в кожного типу свої.</p>
+        <button type="button" id="choose" class="btn btn-primary align-self-start">Обрати тип роботи</button>
+      </div>
+      <div id="about"></div>
+    </div>
+    </div>
+    <aside id="on-page-box" class="on-page" aria-labelledby="on-page-title" hidden>
+      <p id="on-page-title" class="small fw-semibold mb-1">На цій сторінці</p>
+      <ul id="on-page" class="menu"></ul>
+    </aside>
     </div>
     <footer class="site-foot">
     <p class="small text-body-secondary mt-3 mb-0">Про помилку перевірки повідомте свого викладача: можна прикріпити роботу, щоб було видно, що і де не так; назвіть правило і що саме сказано неправильно.</p>

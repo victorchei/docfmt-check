@@ -17,16 +17,15 @@ export function showSteps(now, moved) {
   if (moved && !arrowing) document.querySelector(`[data-step="${now}"] [data-heading]`)?.focus();
 }
 
-export function requirements() {
+export function requirements(go) {
   const [entry, about, preset, student] = ["to-requirements", "about", "preset", "role-student"].map((id) => document.getElementById(id));
-  const box = about.closest("details");
   let wanted = false;
   const open = () => {
     if (!wanted || !about.children.length) return;
     wanted = false;
-    box.open = true;
-    box.scrollIntoView({ block: "start" });
-    document.getElementById("done").textContent = "Вимоги відкрито нижче.";
+    go();
+    window.scrollTo(0, 0);
+    document.getElementById("done").textContent = "Відкрито сторінку вимог.";
   };
   new MutationObserver(open).observe(about, { childList: true });
   document.getElementById("form").addEventListener("change", (event) => {
