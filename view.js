@@ -1,3 +1,4 @@
+import * as sample from "./sample.js";
 import { actions, element, explained, mark } from "./work.js";
 
 const LEVELS = { bachelor: "бакалавр", master: "магістр", junior: "молодший бакалавр" };
@@ -10,7 +11,9 @@ const UNITS = { mm: "мм", cm: "см", pt: "пт", twips: "твіп.", items: "
 export const levelName = (name) => LEVELS[name] ?? name;
 
 export function samples(box, entry, level) {
-  const links = (entry?.files ?? []).filter((file) => file.level === level).map((file) => {
+  const files = (entry?.files ?? []).filter((file) => file.level === level);
+  sample.show(document.getElementById("sample"), files);
+  const links = files.map((file) => {
     const link = element("a", "btn btn-sm btn-outline-secondary", file.title);
     link.href = file.path;
     link.download = "";
