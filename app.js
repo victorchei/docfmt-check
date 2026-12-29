@@ -106,7 +106,7 @@ async function show() {
     if (up && !checking) say("");
     byId("unjudged").textContent = view.unjudged(answer);
     about.replaceChildren(...view.preset(answer,
-      named.config || role() !== "teacher" ? null : editing(answer.config_base), role() === "teacher",
+      named.config || role() !== "teacher" ? null : editor.editing(answer.config_base, () => edits, amend), role() === "teacher",
       [named.config?.name ?? preset.selectedOptions[0]?.text, named.level && view.levelName(named.level)].filter(Boolean).join(" · ")));
     byId("no-preset").hidden = true;
   } catch (error) {
@@ -135,6 +135,7 @@ function keep(next, made) {
   byId("deviations").replaceChildren(...view.deviations(edits, undo));
   offer(byId("own-copy"), bytes, "application/json", made?.name);
   refresh();
+  editor.redraw();
   result.hidden = true;
 }
 
@@ -157,16 +158,6 @@ async function amend(start, next) {
   keep(next, made);
 }
 
-function editing(start) {
-  if (!start) return null;
-  const change = (v, made) => {
-    const next = new Map(edits).set(v.path, { v, ...made });
-    if (editor.unchanged(v, made)) next.delete(v.path);
-    return amend(start, next);
-  };
-  return (value) => editor.control(value, () => edits.get(value.path), change);
-}
-
 async function relevel() {
   pending += 1;
   arm();
@@ -183,7 +174,8 @@ async function relevelled() {
   if (!edits.size) return;
   try {
     const answer = await describe(base());
-    const found = (path, was) => answer.values.find((value) => value.path === path) ?? was;
+    const named = view.titled(answer).values;
+    const found = (path, was) => named.find((value) => value.path === path) ?? was;
     await amend(answer.config_base, new Map([...edits].map(([path, edit]) => [path, { ...edit, v: found(path, edit.v) }])));
   } catch (error) {
     keep(new Map(), null);

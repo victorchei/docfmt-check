@@ -1,6 +1,6 @@
-import { element, explain } from "./view.js";
+import { allowed, element, explain } from "./view.js";
 
-const KINDS = { eq: "дорівнює", min: "не менше", max: "не більше", range: "від і до", one_of: "одне з" };
+const KINDS = { eq: "дорівнює", min: "не менше", max: "не більше", range: "від і до", one_of: "одне з", any: "без вимоги" };
 const YES_NO = [["true", "так"], ["false", "ні"]];
 
 const numeric = (v) => v.type === "number" || v.type === "int" || (Array.isArray(v.value) && v.value.length > 0 && v.value.every((item) => typeof item === "number"));
@@ -88,7 +88,7 @@ function input(v, text, label) {
 
 function fields(v, kind) {
   const said = v.value === null ? [] : [v.value].flat().map(String);
-  const options = v.type === "bool" ? YES_NO : v.choices.map((name) => [name, name]);
+  const options = v.type === "bool" ? YES_NO : v.choices.map((name) => [name, v.choice_labels[name] ?? name]);
   if (options.length && kind !== "range") {
     const made = choose(options, said, many(v, kind));
     made.setAttribute("aria-label", "Значення");
@@ -112,7 +112,7 @@ function form(v, shown, apply, close) {
   const kinds = choose(v.kinds.map((name) => [name, KINDS[name] ?? name]), [shown.kind]);
   kinds.setAttribute("aria-label", "Вид вимоги");
   kinds.hidden = v.kinds.length < 2;
-  const units = v.units.length ? choose(v.units.map((name) => [name, name]), [shown.unit]) : null;
+  const units = v.units.length ? choose(v.units.map((name) => [name, v.unit_labels[name] ?? name]), [shown.unit]) : null;
   units?.setAttribute("aria-label", "Одиниця");
   const values = element("div", "d-grid gap-1");
   let current;
@@ -136,7 +136,7 @@ function form(v, shown, apply, close) {
       await apply(v, { kind, unit: units ? units.value : v.unit, value: parse(v, kind, current.read()) });
       close();
     } catch (error) {
-      refused.textContent = explain(error);
+      refused.textContent = explain(error).replaceAll(v.path, v.label || "це значення");
     } finally {
       save.disabled = false;
     }
@@ -149,8 +149,33 @@ export function control(v, edit, apply) {
   const holder = element("div", "");
   const open = element("button", "btn btn-sm btn-link p-0", "Змінити");
   open.type = "button";
-  const close = () => holder.replaceChildren(open);
+  let drawn;
+  const close = () => {
+    drawn = edit();
+    const now = drawn ? `Стало: ${allowed({ ...v, ...drawn }, v.choice_labels)}.` : "";
+    holder.replaceChildren(...[now && element("span", "fw-semibold me-2", now), open].filter(Boolean));
+  };
   open.addEventListener("click", () => holder.replaceChildren(form(v, { ...v, ...edit() }, apply, close)));
   close();
+  holder.redraw = () => edit() !== drawn && close();
   return holder;
+}
+
+const controls = new Set();
+
+export const redraw = () => controls.forEach((made) => made.redraw());
+
+export function editing(start, edits, amend) {
+  controls.clear();
+  if (!start) return null;
+  const change = (v, made) => {
+    const next = new Map(edits()).set(v.path, { v, ...made });
+    if (unchanged(v, made)) next.delete(v.path);
+    return amend(start, next);
+  };
+  return (value) => {
+    const made = control(value, () => edits().get(value.path), change);
+    if (made) controls.add(made);
+    return made;
+  };
 }

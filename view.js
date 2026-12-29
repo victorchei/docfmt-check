@@ -5,8 +5,6 @@ const LEVELS = { bachelor: "бакалавр", master: "магістр", junior:
 export const SEVERITY = { ERROR: ["помилка", "text-bg-danger"], WARN: ["попередження", "text-bg-warning"], INFO: ["порада", "text-bg-info"] };
 const OPEN_UP_TO = 5;
 const UNAPPLIED = ["na", "off"];
-const UNITS = { mm: "мм", cm: "см", pt: "пт", twips: "твіп.", items: "шт.", pages: "стор.", author_sheets: "авт. арк.",
-  levels: "рівн.", chars: "знак.", lines: "інт." };
 
 export const levelName = (name) => LEVELS[name] ?? name;
 
@@ -44,27 +42,25 @@ function fold(title, body, open = false, classes = "card card-body p-2 mb-2") {
   return made;
 }
 
-const WORDS = { justify: "по ширині", center: "по центру", left: "ліворуч", right: "праворуч", upper: "великими літерами",
-  sentence: "як у реченні", lower: "малими літерами", black: "чорний", auto: "авто", above: "над", below: "під" };
 const ROLES = { appendix_divider: "Розділювач додатків", appendix_heading: "Заголовок додатка", appendix_title: "Назва додатка",
   bibliography_heading: "Заголовок переліку джерел", bibliography_item: "Джерело в переліку", body: "Основний текст",
   caption_figure: "Підпис рисунка", caption_table: "Підпис таблиці", code: "Лістинг", formula: "Формула",
   formula_where: "Пояснення до формули", heading_1: "Заголовок 1 рівня", heading_2: "Заголовок 2 рівня",
   heading_3: "Заголовок 3 рівня", heading_4: "Заголовок 4 рівня", table_cell: "Клітинка таблиці" };
 
-function word(value) {
-  if (Object.hasOwn(WORDS, value)) return WORDS[value];
+function word(value, names) {
+  if (Object.hasOwn(names, value)) return names[value];
   if (value === true) return "так";
   if (value === false) return "ні";
-  if (Array.isArray(value)) return value.map(word).join("; ");
+  if (Array.isArray(value)) return value.map((item) => word(item, names)).join("; ");
   if (typeof value === "number") return value.toLocaleString("uk-UA");
   return value === null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-export function allowed({ kind, value, unit }) {
-  const said = kind === "range" ? `від ${word(value[0])} до ${word(value[1])}` : word(value);
+export function allowed({ kind, value, unit, unit_labels }, names = {}) {
+  const said = kind === "range" ? `від ${word(value[0], names)} до ${word(value[1], names)}` : word(value, names);
   const lead = { min: "не менше ", max: "не більше ", one_of: "одне з: ", any: "будь-яке " }[kind] ?? "";
-  return `${lead}${said}${unit ? ` ${UNITS[unit] ?? unit}` : ""}`;
+  return `${lead}${said}${unit ? ` ${unit_labels?.[unit] ?? unit}` : ""}`;
 }
 
 const numeric = (value) => [value].flat().every((item) => typeof item === "number");
@@ -74,18 +70,28 @@ const judges = (rule, path, held) => rule.params.includes(path)
   || rule.params.some((param) => held.has(param) && family(param) === family(path));
 
 const roleName = (path) => (path.startsWith("role.") ? ROLES[path.split(".")[1]] : undefined);
-const nameOf = (value) => value.label || roleName(value.path);
+const nameOf = (value) => value.label || roleName(value.path) || "Значення без назви";
 const said = (value) => Boolean(roleName(value.path)) || Boolean(value.label) && numeric(value.value);
 
 const applied = (about) => about.rules.filter((rule) => !UNAPPLIED.includes(rule.state));
+const judged = (about, path, held) => applied(about).some((rule) => judges(rule, path, held));
 
-function requirement(rule, about, held) {
+function row(value, extra, classes = "") {
+  const source = value.source_title ? element("small", "text-body-secondary d-block", value.source_title) : null;
+  return element("div", `value small ${classes}`, ...[element("div", "text-break", `${nameOf(value)}: ${allowed(value, value.choice_labels)}`),
+    source, extra?.(value) ?? null].filter(Boolean));
+}
+
+function requirement(rule, about, held, teacher, extra) {
   const later = rule.state === "judged" ? null
     : element("span", "badge text-bg-secondary ms-2", "не перевіряється в браузері");
   const where = rule.hint?.includes("«Очікувалось»") ? " («Очікувалось» — рядок зауваження після перевірки)" : "";
   const hint = rule.hint ? element("p", "mb-0", `Як виправити: ${rule.hint}${where}`) : null;
-  const found = about.values.filter((value) => judges(rule, value.path, held) && said(value));
-  const lines = found.map((value) => element("div", "small", `${nameOf(value)}: ${allowed(value)}`));
+  const read = (value) => Boolean(rule.reads?.includes(value.path)) && !judged(about, value.path, held);
+  const found = about.values.filter((value) => (teacher ? judges(rule, value.path, held) || read(value)
+    : judges(rule, value.path, held) && said(value)));
+  const lines = found.map((value) => (teacher ? row(value, extra)
+    : element("div", "small", `${nameOf(value)}: ${allowed(value, value.choice_labels)}`)));
   const made = element("div", "req", ...[element("h4", "h6 mb-1", ...[rule.title, later].filter(Boolean)), ...explained(rule), ...lines, hint].filter(Boolean));
   made.dataset.item = rule.title;
   return made;
@@ -97,20 +103,21 @@ function section(title, body) {
   return made;
 }
 
-function rules(about) {
+function rules(about, teacher, extra) {
   const held = new Set(about.values.map((value) => value.path));
   return grouped(applied(about), (rule) => rule.topic).map(([topic, found]) =>
-    section(topic, found.map((rule) => requirement(rule, about, held))));
+    section(topic, found.map((rule) => requirement(rule, about, held, teacher, extra))));
 }
 
-function values(about, extra) {
-  const groups = grouped(about.values, (value) => value.path.split(".")[0]).map(([section, found]) => fold(`${section} (${found.length})`, found.map((value) =>
-    element("div", "border-top py-1",
-      element("code", "d-block expert", value.path),
-      element("div", "text-break", allowed(value)),
-      element("small", "text-body-secondary d-block", value.source_title || value.source || ""),
-      extra?.(value) ?? null))));
-  return section("Змінити значення вимог", groups);
+function loose(about, extra) {
+  const held = new Set(about.values.map((value) => value.path));
+  const read = new Set(applied(about).flatMap((rule) => rule.reads ?? []));
+  const found = about.values.filter((value) => !read.has(value.path) && !judged(about, value.path, held));
+  if (!found.length) return null;
+  const title = "Значення без окремої вимоги";
+  const made = fold(`${title} (${found.length})`, found.map((value) => row(value, extra, "border-top py-1")), false, "card card-body mb-3");
+  made.dataset.section = title;
+  return made;
 }
 
 const REASONS = [
@@ -162,13 +169,19 @@ function search(sections) {
   return [box, none];
 }
 
+export function titled(about) {
+  const titles = Object.fromEntries(about.rules.map((rule) => [rule.id, rule.title]));
+  return { ...about, values: about.values.map((value) => ({ ...value, choice_labels: { ...titles, ...value.choice_labels } })) };
+}
+
 export function preset(about, extra, expert, title) {
   const head = about.status === "approved"
     ? element("div", "alert alert-success py-2", "Вимоги затверджені.")
     : element("div", "alert alert-warning py-2", element("span", "badge text-bg-warning me-2", about.status === "draft" ? "чернетка" : "без статусу"),
       "Вимоги цього типу роботи ще не затверджені: результат орієнтовний.");
-  const sections = rules(about);
-  return [element("h2", "h4", title), head, ...search(sections), ...sections, expert ? values(about, extra) : null].filter(Boolean);
+  const read = expert ? titled(about) : about;
+  const sections = rules(read, expert, extra);
+  return [element("h2", "h4", title), head, ...search(sections), ...sections, expert ? loose(read, extra) : null].filter(Boolean);
 }
 
 export function deviations(edits, undo) {
@@ -176,8 +189,9 @@ export function deviations(edits, undo) {
     const back = element("button", "btn btn-sm btn-link p-0", "Скасувати");
     back.type = "button";
     back.addEventListener("click", () => undo(v.path));
-    return element("li", "list-group-item", element("code", "d-block", v.path),
-      element("div", "text-break", `Було: ${allowed(v)}. Стало: ${allowed({ kind, unit, value })}.`), back);
+    const now = allowed({ ...v, kind, unit, value }, v.choice_labels);
+    return element("li", "list-group-item", element("div", "fw-semibold", nameOf(v)),
+      element("div", "text-break", `Було: ${allowed(v, v.choice_labels)}. Стало: ${now}.`), back);
   });
 }
 
